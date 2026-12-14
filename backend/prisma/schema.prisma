@@ -52,9 +52,10 @@ model User {
   sentMessages      ChatMessage[] @relation("SentMessages")
 
   // 게시판 관련
-  boardPosts    BoardPost[]    @relation("BoardPostAuthor") // 내가 작성한 게시글
-  partnerPosts  BoardPost[]    @relation("BoardPostPartner") // 내 업체 게시판에 등록된 글
-  boardComments BoardComment[] @relation("BoardCommentAuthor") // 내가 작성한 댓글
+  boardPosts          BoardPost[]          @relation("BoardPostAuthor") // 내가 작성한 게시글
+  partnerPosts        BoardPost[]          @relation("BoardPostPartner") // 내 업체 게시판에 등록된 글
+  boardComments       BoardComment[]       @relation("BoardCommentAuthor") // 내가 작성한 댓글
+  cancelNotifications CancelNotification[] @relation("PartnerCancelNotifications")
 }
 
 // 기사 전용 프로필 (사장이 기사를 등록/관리)
@@ -153,7 +154,8 @@ model Request {
   driverNote String? // 기사가 남기는 특이사항 메모
 
   // 항목별 수거 정산 내역 (카테고리별 무게/수량 + 단가 계산)
-  collectionItems CollectionItem[]
+  collectionItems     CollectionItem[]
+  cancelNotifications CancelNotification[]
 
   status        String  @default("PENDING")
   crmSent       Boolean @default(false) // 3개월 자동 리텐션 알림톡 발송 여부
@@ -333,4 +335,24 @@ model BoardComment {
   content  String
 
   createdAt DateTime @default(now())
+}
+
+// 고객 수거 신청 취소 알림 (관리자 실시간·영속 알람용)
+model CancelNotification {
+  id           String   @id @default(uuid())
+  requestId    String?
+  request      Request? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  partnerId    String?
+  partner      User?    @relation("PartnerCancelNotifications", fields: [partnerId], references: [id], onDelete: Cascade)
+  customerName String
+  phone        String
+  address      String
+  sigungu      String?
+  visitDate    DateTime?
+  isRead       Boolean  @default(false)
+  readAt       DateTime?
+  createdAt    DateTime @default(now())
+
+  @@index([partnerId, isRead, createdAt])
+  @@index([createdAt])
 }

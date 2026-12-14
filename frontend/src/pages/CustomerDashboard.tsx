@@ -4,9 +4,20 @@ import axios from 'axios';
 import Spinner from '../components/Spinner';
 import { ChatWidget } from '../components/chat/ChatWidget';
 import AddressSearchModal from '../components/AddressSearchModal';
+import {
+  LucianEmptyState,
+  LucianPagination,
+  LucianSkeletonCard,
+  LucianSlidingTabs,
+  LucianTruckTracker,
+  useLucianConfirm,
+  useLucianToast,
+} from '../components/lucian';
 
 export default function CustomerDashboard() {
   const navigate = useNavigate();
+  const toast = useLucianToast();
+  const confirmDialog = useLucianConfirm();
   const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [userInfo, setUserInfo] = useState<{name: string, role: string} | null>(() => {
@@ -163,14 +174,14 @@ export default function CustomerDashboard() {
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      alert('정보가 성공적으로 수정되었습니다.');
+      toast.success('내 정보가 수정되었습니다.');
       
       const updatedUser = res.data.user;
       setUserInfo(prev => prev ? { ...prev, name: updatedUser.name } : { name: updatedUser.name, role: updatedUser.role });
       localStorage.setItem('user_info', JSON.stringify({ name: updatedUser.name, role: updatedUser.role }));
     } catch (error) {
       console.error('정보 수정 에러:', error);
-      alert('정보 수정에 실패했습니다.');
+      toast.error('정보 수정에 실패했습니다.');
     } finally {
       setSavingProfile(false);
     }
@@ -290,17 +301,23 @@ export default function CustomerDashboard() {
   };
 
   const handleCancelRequest = async (reqId: string) => {
-    if (!window.confirm('정말 수거 신청을 취소하시겠습니까?')) return;
+    const ok = await confirmDialog({
+      title: '수거 신청을 취소할까요?',
+      description: '취소하시면 담당 수거팀에 즉시 알림이 전송되며 배정 목록에서 제외됩니다.',
+      confirmLabel: '수거 취소',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       const token = localStorage.getItem('auth_token');
       await axios.patch(`${import.meta.env.VITE_API_URL}/requests/${reqId}/cancel`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      alert('수거 신청이 취소되었습니다.');
+      toast.success('수거 신청이 취소되었습니다.');
       fetchMyRequests(token || '', page);
     } catch (error: any) {
       console.error('취소 실패:', error);
-      alert(error.response?.data?.error || '취소 중 오류가 발생했습니다.');
+      toast.error(error.response?.data?.error || '취소 중 오류가 발생했습니다.');
     }
   };
 
@@ -330,27 +347,19 @@ export default function CustomerDashboard() {
     }
   };
 
-  const steps = [
-    { key: 'PENDING', label: '예약 접수' },
-    { key: 'ASSIGNED', label: '업체 배정' },
-    { key: 'SCHEDULED', label: '일정 확정' },
-    { key: 'COMPLETED', label: '수거 완료' }
-  ];
-
-  const getStepIndex = (status: string) => {
-    return steps.findIndex(s => s.key === status) || 0;
-  };
-
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50">
-        <Spinner className="w-10 h-10 text-blue-600 mb-4" />
-        <p className="text-gray-500 font-medium">데이터를 불러오는 중입니다...</p>
+      <div className="ux min-h-screen app-bg p-6 max-w-lg mx-auto">
+        <div className="mb-5 pt-4">
+          <div className="h-7 w-40 rounded-lg bg-slate-200 animate-pulse mb-2" />
+          <div className="h-4 w-56 rounded-lg bg-slate-200 animate-pulse" />
+        </div>
+        <LucianSkeletonCard count={3} />
       </div>
     );
   }
 
-  const activeRequestWithPartner = requests.find(r => r.partnerId && r.status !== 'COMPLETED');
+  const activeRequestWithPartner = requests.find(r => r.partnerId && r.status !== 'COMPLETED' && r.status !== 'CANCELLED');
   const partnerIdForChat = activeRequestWithPartner?.partnerId;
 
   // 최근 배정된 사장님 ID (게시판 이동용)
@@ -402,30 +411,22 @@ export default function CustomerDashboard() {
         </div>
       </div>
 
-      <div className="p-4 max-w-lg mx-auto">
-        {/* Tabs */}
-        <div className="flex glass-tabbar p-1 rounded-2xl mb-6">
+      <div className="ux p-4 max-w-lg mx-auto">
+        {/* Tabs (#416) + 게시판 이동 */}
+        <div className="flex items-center gap-2 mb-6">
+          <LucianSlidingTabs
+            variant="segmented"
+            ariaLabel="고객 메뉴"
+            value={activeTab}
+            onChange={setActiveTab}
+            className="flex-1"
+            items={[
+              { id: 'requests', label: '수거 신청' },
+              { id: 'profile', label: '내 정보' },
+            ]}
+          />
           <button
-            onClick={() => setActiveTab('requests')}
-            className={`flex-1 py-3 text-sm font-bold rounded-xl transition-all ${
-              activeTab === 'requests' 
-                ? 'bg-white text-blue-600 shadow-sm' 
-                : 'text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            수거 신청
-          </button>
-          <button
-            onClick={() => setActiveTab('profile')}
-            className={`flex-1 py-3 text-sm font-bold rounded-xl transition-all ${
-              activeTab === 'profile' 
-                ? 'bg-white text-blue-600 shadow-sm' 
-                : 'text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            내 정보
-          </button>
-          <button
+            type="button"
             onClick={() => {
               if (latestPartnerId) {
                 navigate(`/board/${latestPartnerId}`);
@@ -433,7 +434,7 @@ export default function CustomerDashboard() {
                 handleOpenPartnerModal();
               }
             }}
-            className="flex-1 py-3 text-sm font-bold rounded-xl transition-all text-gray-500 hover:text-gray-700"
+            className="px-4 py-2.5 text-xs font-bold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs shrink-0"
           >
             게시판
           </button>
@@ -443,20 +444,21 @@ export default function CustomerDashboard() {
           <div className="space-y-6">
             <Link 
               to="/request" 
-              className="block w-full text-center py-4 text-lg font-bold text-white bg-blue-600 rounded-2xl shadow-lg hover:bg-blue-700 transition-all active:scale-95"
+              className="block w-full text-center py-4 text-base font-bold text-white bg-blue-600 rounded-2xl shadow-lg hover:bg-blue-700 transition-all active:scale-95"
             >
               + 새로운 수거 신청하기
             </Link>
 
             <div>
-              <h2 className="text-lg font-bold text-gray-800 mb-4 px-1">최근 신청 내역</h2>
+              <h2 className="text-lg font-bold text-slate-800 mb-4 px-1">최근 신청 내역</h2>
               
               {requests.length === 0 ? (
-                <div className="bg-white rounded-2xl p-8 text-center shadow-sm border border-gray-100">
-                  <div className="text-gray-400 mb-3 text-5xl">📦</div>
-                  <p className="text-gray-500 font-medium">아직 신청하신 수거 내역이 없습니다.</p>
-                  <p className="text-sm text-gray-400 mt-1">집에 잠든 헌옷들을 비워보세요!</p>
-                </div>
+                <LucianEmptyState
+                  title="아직 신청하신 수거 내역이 없습니다"
+                  description="안 입는 헌옷과 신발, 가방을 간편하게 신청하고 방문 수거를 받아보세요."
+                  actionLabel="첫 수거 신청하기"
+                  onAction={() => navigate('/request')}
+                />
               ) : (
                 <div className="space-y-4">
                   {requests.map(req => (
@@ -494,11 +496,14 @@ export default function CustomerDashboard() {
                         )}
                       </div>
                       
-                      <p className="text-gray-500 text-sm mb-3">
-                        희망일: {new Date(req.desiredDate).toLocaleDateString()}
+                      <p className="text-slate-600 text-sm mb-3 font-medium">
+                        {req.confirmedDate ? '방문 확정일:' : '방문 희망일:'}{' '}
+                        <span className="font-bold text-slate-900">
+                          {new Date(req.confirmedDate || req.desiredDate).toLocaleDateString()}
+                        </span>
                         {req.isMustPickupDate && (
-                          <span className="ml-2 inline-block bg-red-100 text-red-600 text-xs font-bold px-2 py-0.5 rounded-md">
-                            🚨 필수 지정일
+                          <span className="ml-2 inline-block bg-rose-100 text-rose-700 text-xs font-bold px-2 py-0.5 rounded-md">
+                            필수 지정일
                           </span>
                         )}
                       </p>
@@ -665,58 +670,28 @@ export default function CustomerDashboard() {
                         </div>
                       )}
 
-                      {/* Progress Bar (Stepper) */}
-                      <div className="mt-5 relative">
-                        <div className="absolute top-1/2 left-0 w-full h-1 bg-gray-200 -translate-y-1/2 rounded-full"></div>
-                        <div 
-                          className="absolute top-1/2 left-0 h-1 bg-blue-500 -translate-y-1/2 rounded-full transition-all duration-500"
-                          style={{ width: `${(getStepIndex(req.status) / (steps.length - 1)) * 100}%` }}
-                        ></div>
-                        
-                        <div className="relative flex justify-between">
-                          {steps.map((step, idx) => {
-                            const currentIdx = getStepIndex(req.status);
-                            const isCompleted = idx <= currentIdx;
-                            const isCurrent = idx === currentIdx;
-                            
-                            return (
-                              <div key={step.key} className="flex flex-col items-center">
-                                <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold z-10 border-2 transition-colors ${isCompleted ? 'bg-blue-500 border-blue-500 text-white' : 'bg-white border-gray-300 text-gray-400'} ${isCurrent ? 'ring-2 ring-blue-200 ring-offset-2' : ''}`}>
-                                  {isCompleted ? '✓' : idx + 1}
-                                </div>
-                                <span className={`text-[10px] mt-1 font-medium ${isCurrent ? 'text-blue-600' : isCompleted ? 'text-gray-700' : 'text-gray-400'}`}>
-                                  {step.label}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
+                      {/* 수거 진행 단계 트럭 트래커 (Lucian #087) */}
+                      <div className="mt-5">
+                        <LucianTruckTracker
+                          status={req.status}
+                          etaMinutes={req.etaMinutes}
+                          confirmedDate={req.confirmedDate}
+                          desiredDate={req.desiredDate}
+                        />
                       </div>
                     </div>
                   ))}
                 </div>
               )}
 
-              {/* Pagination UI */}
+              {/* 페이지네이션 (Lucian #449) */}
               {totalPages > 1 && (
-                <div className="flex justify-center items-center gap-2 mt-8 mb-4">
-                  <button
-                    disabled={page === 1}
-                    onClick={() => setPage(p => p - 1)}
-                    className="px-4 py-2 border border-gray-200 rounded-xl bg-white text-gray-700 disabled:opacity-50 font-bold hover:bg-gray-50 transition-colors"
-                  >
-                    이전
-                  </button>
-                  <span className="px-4 py-2 text-sm font-bold text-gray-900 bg-gray-100 rounded-xl">
-                    {page} / {totalPages}
-                  </span>
-                  <button
-                    disabled={page === totalPages}
-                    onClick={() => setPage(p => p + 1)}
-                    className="px-4 py-2 border border-gray-200 rounded-xl bg-white text-gray-700 disabled:opacity-50 font-bold hover:bg-gray-50 transition-colors"
-                  >
-                    다음
-                  </button>
+                <div className="flex justify-center mt-8 mb-4">
+                  <LucianPagination
+                    currentPage={page}
+                    totalPages={totalPages}
+                    onPageChange={setPage}
+                  />
                 </div>
               )}
             </div>

@@ -35,6 +35,7 @@ const notificationService_1 = require("../services/notificationService");
 const socket_1 = require("../socket");
 const eventProofUtils_1 = require("../lib/eventProofUtils");
 const representativePhoneService_1 = require("../services/representativePhoneService");
+const requestLifecycleHelpers_1 = require("../lib/requestLifecycleHelpers");
 const router = express_1.default.Router();
 // 왜 별도 안전 헬퍼로 감싸는가:
 // 사장님이 기사 배정·해제·순서 변경·일정/주소 수정을 수행할 때 켜져 있는 기사님 앱(PWA) 화면도 새로고침 없이 즉시 자동 갱신되도록 브로드캐스트하되,
@@ -333,11 +334,11 @@ router.delete('/super/accounts/:id', authMiddleware_1.authenticate, (0, authMidd
                 yield prisma_1.prisma.user.update({ where: { id: d.userId }, data: { deletedAt: new Date() } });
             }
             yield prisma_1.prisma.request.updateMany({
-                where: { partnerId: id, status: { not: 'COMPLETED' } },
+                where: Object.assign({ partnerId: id }, requestLifecycleHelpers_1.ACTIVE_DRIVER_WHERE),
                 data: { partnerId: null, driverId: null, status: 'PENDING' }
             });
             yield prisma_1.prisma.request.updateMany({
-                where: { partnerId: id, status: 'COMPLETED' },
+                where: { partnerId: id, status: { in: ['COMPLETED', 'CANCELLED'] } },
                 data: { partnerId: null, driverId: null }
             });
             yield prisma_1.prisma.user.update({ where: { id }, data: { deletedAt: new Date() } });
@@ -345,8 +346,12 @@ router.delete('/super/accounts/:id', authMiddleware_1.authenticate, (0, authMidd
         else if (targetUser.role === 'DRIVER') {
             if (targetUser.driverProfile) {
                 yield prisma_1.prisma.request.updateMany({
-                    where: { driverId: targetUser.driverProfile.id, status: { not: 'COMPLETED' } },
-                    data: { driverId: null, status: 'ASSIGNED', confirmedDate: null, etaMinutes: null }
+                    where: Object.assign({ driverId: targetUser.driverProfile.id }, requestLifecycleHelpers_1.ACTIVE_DRIVER_WHERE),
+                    data: (0, requestLifecycleHelpers_1.buildUnassignData)()
+                });
+                yield prisma_1.prisma.request.updateMany({
+                    where: { driverId: targetUser.driverProfile.id, status: 'CANCELLED' },
+                    data: { driverId: null }
                 });
             }
             yield prisma_1.prisma.user.update({ where: { id }, data: { deletedAt: new Date() } });
@@ -699,8 +704,8 @@ router.get('/requests', authMiddleware_1.authenticate, (0, authMiddleware_1.requ
                 }
             }, collectionItems: { select: prisma_1.COLLECTION_ITEM_LIGHT_SELECT } });
         if (coverages.length === 0) {
-            // 권역 미설정 → 전체 지역의 미배정 요청 + 본인에게 이미 배정된 요청
-            const whereCondition = { AND: [demoExcludeFilter], OR: [{ partnerId: null, status: 'PENDING' }, { partnerId: partnerId }] };
+            // 권역 미설정 → 전체 지역의 미배정 요청 + 본인에게 이미 배정된 요청 (고객 취소 건 제외)
+            const whereCondition = { AND: [demoExcludeFilter, requestLifecycleHelpers_1.ACTIVE_REQUEST_WHERE], OR: [{ partnerId: null, status: 'PENDING' }, { partnerId: partnerId }] };
             totalCount = yield prisma_1.prisma.request.count({ where: whereCondition });
             rawRequests = yield prisma_1.prisma.request.findMany({
                 where: whereCondition,
@@ -719,7 +724,7 @@ router.get('/requests', authMiddleware_1.authenticate, (0, authMiddleware_1.requ
                 { rawSmsText: { contains: city } },
             ]);
             const whereCondition = {
-                AND: [demoExcludeFilter],
+                AND: [demoExcludeFilter, requestLifecycleHelpers_1.ACTIVE_REQUEST_WHERE],
                 OR: [
                     {
                         partnerId: null,
@@ -795,10 +800,11 @@ router.get('/requests/calendar', authMiddleware_1.authenticate, (0, authMiddlewa
                 ],
             };
         }
-        // 달력 표시 기준(confirmedDate || desiredDate)이 해당 월에 속하는 건만 조회
+        // 달력 표시 기준(confirmedDate || desiredDate)이 해당 월에 속하는 건만 조회 (고객 취소 건 제외)
         const whereCondition = {
             AND: [
                 demoExcludeFilter,
+                requestLifecycleHelpers_1.ACTIVE_REQUEST_WHERE,
                 scopeCondition,
                 {
                     OR: [
@@ -1449,12 +1455,7 @@ router.post('/requests/:id/unassign', authMiddleware_1.authenticate, (0, authMid
         }
         const updated = yield prisma_1.prisma.request.update({
             where: { id },
-            data: {
-                driverId: null,
-                status: 'ASSIGNED', // 기사 미배정 상태로 롤백 (파트너는 여전히 수락된 상태)
-                confirmedDate: null,
-                etaMinutes: null
-            },
+            data: (0, requestLifecycleHelpers_1.buildUnassignData)(),
             select: prisma_1.REQUEST_LIGHT_SELECT
         });
         emitRequestsUpdatedSafely();
@@ -1484,12 +1485,7 @@ router.post('/requests/batch-unassign', authMiddleware_1.authenticate, (0, authM
         const validIds = requests.map(r => r.id);
         const updatedResult = yield prisma_1.prisma.request.updateMany({
             where: { id: { in: validIds } },
-            data: {
-                driverId: null,
-                status: 'ASSIGNED',
-                confirmedDate: null,
-                etaMinutes: null
-            }
+            data: (0, requestLifecycleHelpers_1.buildUnassignData)()
         });
         emitRequestsUpdatedSafely();
         res.json({ message: `${updatedResult.count}건의 배정이 취소되었습니다.` });
@@ -1642,19 +1638,14 @@ router.delete('/drivers/:id', authMiddleware_1.authenticate, (0, authMiddleware_
         if (!driver || driver.partnerId !== partnerId) {
             return res.status(403).json({ error: '권한이 없거나 존재하지 않는 기사입니다.' });
         }
-        // 기사에게 배정된 수거 건을 미배정 상태로 변경 (status는 뷰에 따라 유동적일 수 있으나 기본적으로 유지하거나 ASSIGNED로 변경)
+        // 기사에게 배정된 수거 건을 미배정 상태로 변경 (수정해 둔 방문 확정일 confirmedDate는 보존)
         yield prisma_1.prisma.request.updateMany({
-            where: { driverId: driverId, status: { not: 'COMPLETED' } },
-            data: {
-                driverId: null,
-                status: 'ASSIGNED',
-                confirmedDate: null,
-                etaMinutes: null
-            }
+            where: Object.assign({ driverId: driverId }, requestLifecycleHelpers_1.ACTIVE_DRIVER_WHERE),
+            data: (0, requestLifecycleHelpers_1.buildUnassignData)()
         });
-        // 완료된 건이 있을 수 있으므로 단순히 driverId만 null 처리
+        // 완료 또는 취소된 건이 있을 수 있으므로 단순히 driverId만 null 처리
         yield prisma_1.prisma.request.updateMany({
-            where: { driverId: driverId, status: 'COMPLETED' },
+            where: { driverId: driverId, status: { in: ['COMPLETED', 'CANCELLED'] } },
             data: {
                 driverId: null
             }
@@ -2318,7 +2309,7 @@ router.patch('/requests/:id', authMiddleware_1.authenticate, (0, authMiddleware_
     try {
         const existingReq = yield prisma_1.prisma.request.findUnique({
             where: { id: requestId },
-            select: { id: true, partnerId: true }
+            select: { id: true, partnerId: true, status: true, desiredDate: true, confirmedDate: true }
         });
         if (!existingReq) {
             return res.status(404).json({ error: '요청을 찾을 수 없습니다.' });
@@ -2326,37 +2317,30 @@ router.patch('/requests/:id', authMiddleware_1.authenticate, (0, authMiddleware_
         if (req.user.role === 'PARTNER' && existingReq.partnerId && existingReq.partnerId !== partnerId) {
             return res.status(403).json({ error: '수정 권한이 없습니다.' });
         }
-        // 왜: '[주소확인필요]' 상태였던 문자 접수건을 사장님이 정식 도로명 주소로 수정했을 때
-        // 시/군/구(sigungu)와 권역(regionId)까지 함께 갱신되어야 지도 배차 및 지역별 통계에 정확히 잡힙니다.
+        // 왜: '[주소확인필요]' 상태였던 문자 접수건을 사장님이 정식 도로명 주소로 수정하거나 카카오 주소검색으로 변경했을 때
+        // 시/군/구(sigungu), 법정동(bname), 권역(regionId)까지 함께 갱신되어야 지도 배차 및 지역별 통계에 정확히 잡힙니다.
         let nextSigungu = undefined;
         let nextRegionId = undefined;
-        if (updateData.address !== undefined && !String(updateData.address).startsWith('[주소확인필요]')) {
-            const addrParts = String(updateData.address).trim().split(/\s+/);
-            let prov = addrParts[0] || '';
-            if (prov === '경기')
-                prov = '경기도';
-            const city = addrParts[1] || '';
-            if (city) {
-                nextSigungu = city;
-                if (prov) {
-                    const matchedRegion = yield prisma_1.prisma.region.findFirst({ where: { province: prov, city } });
-                    if (matchedRegion)
-                        nextRegionId = matchedRegion.id;
-                }
+        const { province, city } = (0, requestLifecycleHelpers_1.extractProvinceAndCity)(updateData.address, updateData.sigungu);
+        if (city) {
+            nextSigungu = city;
+            if (province) {
+                const matchedRegion = yield prisma_1.prisma.region.findFirst({ where: { province, city } });
+                if (matchedRegion)
+                    nextRegionId = matchedRegion.id;
             }
         }
+        const nextBname = updateData.bname !== undefined && String(updateData.bname).trim()
+            ? String(updateData.bname).trim()
+            : undefined;
+        const patchData = (0, requestLifecycleHelpers_1.buildAdminRequestPatchData)(existingReq, updateData, {
+            sigungu: nextSigungu,
+            bname: nextBname,
+            regionId: nextRegionId,
+        });
         const updatedRequest = yield prisma_1.prisma.request.update({
             where: { id: requestId },
-            data: {
-                userName: updateData.userName !== undefined ? updateData.userName : undefined,
-                phone: updateData.phone !== undefined ? updateData.phone : undefined,
-                address: updateData.address !== undefined ? updateData.address : undefined,
-                detailAddress: updateData.detailAddress !== undefined ? updateData.detailAddress : undefined,
-                estimatedVolume: updateData.estimatedVolume !== undefined ? updateData.estimatedVolume : undefined,
-                desiredDate: updateData.desiredDate ? new Date(updateData.desiredDate) : undefined,
-                sigungu: nextSigungu,
-                regionId: nextRegionId,
-            },
+            data: patchData,
             select: prisma_1.REQUEST_LIGHT_SELECT
         });
         emitRequestsUpdatedSafely();
@@ -2611,6 +2595,97 @@ router.put('/super/settings', authMiddleware_1.authenticate, (0, authMiddleware_
     catch (error) {
         console.error('설정 업데이트 실패:', error);
         res.status(500).json({ error: '설정 업데이트에 실패했습니다.' });
+    }
+}));
+// ==========================================
+// [PARTNER / SUPER_ADMIN] 고객 수거 취소 실시간·영속 알림 조회 및 읽음 처리
+// ==========================================
+router.get('/notifications/cancellations', authMiddleware_1.authenticate, (0, authMiddleware_1.requireRole)(['PARTNER', 'SUPER_ADMIN']), (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        yield (0, requestLifecycleHelpers_1.ensureCancelNotificationTable)(prisma_1.prisma);
+        const partnerId = req.user.partnerId || req.user.userId;
+        const isSuperAdmin = req.user.role === 'SUPER_ADMIN';
+        if (isSuperAdmin) {
+            const raw = yield prisma_1.prisma.cancelNotification.findMany({
+                orderBy: { createdAt: 'desc' },
+                take: 100,
+            });
+            // 슈퍼관리자 뷰에서는 동일 취소건(requestId)으로 여러 파트너 행이 만들어진 경우 중복 표시를 합침
+            const seenKeys = new Set();
+            const notifications = raw.filter((item) => {
+                const key = item.requestId || item.id;
+                if (seenKeys.has(key))
+                    return false;
+                seenKeys.add(key);
+                return true;
+            }).slice(0, 40);
+            const unreadCount = notifications.filter((item) => !item.isRead).length;
+            return res.json({ notifications, unreadCount });
+        }
+        const [notifications, unreadCount] = yield Promise.all([
+            prisma_1.prisma.cancelNotification.findMany({
+                where: { partnerId },
+                orderBy: { createdAt: 'desc' },
+                take: 40,
+            }),
+            prisma_1.prisma.cancelNotification.count({
+                where: { partnerId, isRead: false },
+            }),
+        ]);
+        res.json({ notifications, unreadCount });
+    }
+    catch (error) {
+        console.error('취소 알림 조회 실패:', error);
+        res.status(500).json({ error: '취소 알림을 불러오지 못했습니다.' });
+    }
+}));
+router.patch('/notifications/cancellations/read-all', authMiddleware_1.authenticate, (0, authMiddleware_1.requireRole)(['PARTNER', 'SUPER_ADMIN']), (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        yield (0, requestLifecycleHelpers_1.ensureCancelNotificationTable)(prisma_1.prisma);
+        const partnerId = req.user.partnerId || req.user.userId;
+        const isSuperAdmin = req.user.role === 'SUPER_ADMIN';
+        yield prisma_1.prisma.cancelNotification.updateMany({
+            where: isSuperAdmin ? { isRead: false } : { partnerId, isRead: false },
+            data: { isRead: true, readAt: new Date() },
+        });
+        res.json({ message: '모든 취소 알림을 확인 처리했습니다.' });
+    }
+    catch (error) {
+        console.error('취소 알림 일괄 읽음 처리 실패:', error);
+        res.status(500).json({ error: '취소 알림 읽음 처리에 실패했습니다.' });
+    }
+}));
+router.patch('/notifications/cancellations/:id/read', authMiddleware_1.authenticate, (0, authMiddleware_1.requireRole)(['PARTNER', 'SUPER_ADMIN']), (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        yield (0, requestLifecycleHelpers_1.ensureCancelNotificationTable)(prisma_1.prisma);
+        const { id } = req.params;
+        const partnerId = req.user.partnerId || req.user.userId;
+        const isSuperAdmin = req.user.role === 'SUPER_ADMIN';
+        const target = yield prisma_1.prisma.cancelNotification.findUnique({ where: { id } });
+        if (!target) {
+            return res.status(404).json({ error: '알림을 찾을 수 없습니다.' });
+        }
+        if (!isSuperAdmin && target.partnerId !== partnerId) {
+            return res.status(403).json({ error: '권한이 없습니다.' });
+        }
+        const now = new Date();
+        if (isSuperAdmin && target.requestId) {
+            yield prisma_1.prisma.cancelNotification.updateMany({
+                where: { requestId: target.requestId },
+                data: { isRead: true, readAt: now },
+            });
+        }
+        else {
+            yield prisma_1.prisma.cancelNotification.update({
+                where: { id },
+                data: { isRead: true, readAt: now },
+            });
+        }
+        res.json({ message: '알림을 확인했습니다.' });
+    }
+    catch (error) {
+        console.error('취소 알림 읽음 처리 실패:', error);
+        res.status(500).json({ error: '취소 알림 읽음 처리에 실패했습니다.' });
     }
 }));
 exports.default = router;

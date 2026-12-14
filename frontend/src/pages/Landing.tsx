@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { Menu, X, Check, AlertCircle, MapPin } from 'lucide-react';
+import { Menu, X, Check, AlertCircle, MapPin, Droplets, Trees, Clock, Recycle } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import SeoReviewSection, {
   DEFAULT_SEO_REVIEWS,
@@ -10,6 +10,14 @@ import SeoReviewSection, {
 import { getGlobalSettingsCached } from '../utils/globalSettingsCache';
 import ChickenEventProofSection from '../components/ChickenEventProofSection';
 import LandingSmsGuideModal, { buildAllClearQuickSmsHref } from '../components/LandingSmsGuideModal';
+import {
+  LucianFaqAccordion,
+  LucianFeatureTile,
+  LucianHeroHeadline,
+  LucianReviewDeck,
+  LucianSmartHeader,
+  LucianStatsCounter,
+} from '../components/lucian';
 
 /**
  * 올클(ALL-CLEAR) 고객용 랜딩 페이지
@@ -263,7 +271,6 @@ export default function Landing() {
     };
   }, []);
 
-  const [scrolled, setScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeTrustTab, setActiveTrustTab] = useState<'date' | 'proof'>('proof');
   const [reviews, setReviews] = useState<SeoReviewItem[]>(DEFAULT_SEO_REVIEWS);
@@ -283,13 +290,6 @@ export default function Landing() {
   };
 
   useRevealObserver();
-
-  // 헤더 배경 활성화 감지
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   // 실제 고객 후기 불러오기 (로컬 DB가 비어 있으면 실서버 공개 후기 API로 안전 폴백)
   useEffect(() => {
@@ -321,43 +321,40 @@ export default function Landing() {
 
 
   return (
-    <div className="bg-[#F7F8FC] text-gray-900 font-sans">
-      {/* ================= 헤더 ================= */}
-      <header
-        className={`hidden sm:block sticky top-0 inset-x-0 z-50 transition-all duration-300 ${
-          scrolled ? 'bg-white/95 backdrop-blur-md shadow-md shadow-primary-900/5' : 'bg-white shadow-sm'
-        }`}
-      >
+    <div className="bg-[#F7F8FC] text-slate-900 font-sans">
+      {/* ================= 스마트 헤더 (#212) ================= */}
+      <LucianSmartHeader className="hidden sm:block">
         <div className="max-w-7xl mx-auto flex items-center justify-between px-5 md:px-8 h-16 relative">
           <a href="#top" className="flex items-baseline gap-2 z-50" onClick={() => setIsMobileMenuOpen(false)}>
-            <span className="text-2xl font-black tracking-tight text-primary-600">올클</span>
-            <span className="text-2xl font-medium tracking-tight text-gray-900 hidden sm:block">OLD CLOTHES, ALL CLEAR</span>
+            <span className="text-2xl font-black tracking-tight text-blue-600">올클</span>
+            <span className="text-xl font-semibold tracking-tight text-slate-800 hidden sm:block">OLD CLOTHES, ALL CLEAR</span>
           </a>
 
           <div className="flex items-center gap-3 md:gap-8 z-50">
             {/* 데스크탑 네비게이션 */}
-            <nav className="hidden lg:flex items-center gap-8 text-base font-bold text-gray-600">
-              <a href="#top" className="hover:text-primary-600 transition-colors">수거 신청</a>
-              <a href="#how" className="hover:text-primary-600 transition-colors">서비스 소개</a>
-              <a href="#areas" className="hover:text-primary-600 transition-colors">서비스 지역</a>
-              <a href="#faq" className="hover:text-primary-600 transition-colors">자주 묻는 질문</a>
-              <a href="#reviews" className="hover:text-primary-600 transition-colors">고객 후기</a>
-              <a href="#event" className="hover:text-primary-600 transition-colors flex items-center gap-1.5">
-                진행중인 이벤트 <span className="flex h-2 w-2 relative"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span></span>
+            <nav className="hidden lg:flex items-center gap-7 text-sm font-bold text-slate-600">
+              <a href="#top" className="hover:text-blue-600 transition-colors">수거 신청</a>
+              <a href="#how" className="hover:text-blue-600 transition-colors">서비스 소개</a>
+              <a href="#areas" className="hover:text-blue-600 transition-colors">서비스 지역</a>
+              <a href="#faq" className="hover:text-blue-600 transition-colors">자주 묻는 질문</a>
+              <a href="#reviews" className="hover:text-blue-600 transition-colors">고객 후기</a>
+              <a href="#event" className="hover:text-blue-600 transition-colors flex items-center gap-1.5">
+                진행중인 이벤트 <span className="h-2 w-2 rounded-full bg-rose-500 inline-block" aria-hidden="true" />
               </a>
             </nav>
 
             <a
               href="#eco"
-              className="hidden lg:flex px-5 py-2.5 font-bold rounded-full bg-green-50 border border-green-200 text-green-700 hover:bg-green-100 transition-colors items-center gap-1.5"
+              className="hidden lg:flex px-4 py-2 text-xs font-bold rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 transition-colors items-center gap-1.5"
             >
-              올클의 환경 가치 <span className="text-base">🌿</span>
+              올클의 환경 가치
             </a>
 
             {/* 모바일 햄버거 메뉴 버튼 */}
             <button 
-              className="lg:hidden p-1.5 text-gray-600 hover:bg-gray-100 rounded-md transition-colors"
+              className="lg:hidden p-1.5 text-slate-600 hover:bg-slate-100 rounded-md transition-colors"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              aria-label="메뉴 열기"
             >
               {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
@@ -366,27 +363,27 @@ export default function Landing() {
 
         {/* 모바일 전체화면 메뉴 */}
         {isMobileMenuOpen && (
-          <div className="lg:hidden absolute top-16 inset-x-0 bg-white border-b border-gray-100 shadow-xl flex flex-col px-5 py-6 gap-6 z-40">
-            <nav className="flex flex-col gap-6 text-lg font-bold text-gray-800">
+          <div className="lg:hidden absolute top-16 inset-x-0 bg-white border-b border-slate-100 shadow-xl flex flex-col px-5 py-6 gap-5 z-40">
+            <nav className="flex flex-col gap-5 text-base font-bold text-slate-800">
               <a href="#top" onClick={() => setIsMobileMenuOpen(false)}>수거 신청</a>
               <a href="#how" onClick={() => setIsMobileMenuOpen(false)}>서비스 소개</a>
               <a href="#areas" onClick={() => setIsMobileMenuOpen(false)}>서비스 지역</a>
               <a href="#faq" onClick={() => setIsMobileMenuOpen(false)}>자주 묻는 질문</a>
               <a href="#reviews" onClick={() => setIsMobileMenuOpen(false)}>고객 후기</a>
               <a href="#event" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center gap-2">
-                진행중인 이벤트 <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-600 text-xs font-bold animate-pulse">NEW</span>
+                진행중인 이벤트 <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-600 text-xs font-bold">NEW</span>
               </a>
             </nav>
             <a
               href="#eco"
               onClick={() => setIsMobileMenuOpen(false)}
-              className="mt-2 py-4 rounded-xl bg-green-50 text-green-700 text-center font-bold flex items-center justify-center gap-2 border border-green-100"
+              className="mt-1 py-3.5 rounded-xl bg-emerald-50 text-emerald-700 text-center font-bold border border-emerald-100"
             >
-              올클의 환경 가치 <span>🌿</span>
+              올클의 환경 가치
             </a>
           </div>
         )}
-      </header>
+      </LucianSmartHeader>
 
       {/* ================= 히어로 ================= */}
       <section id="top" className="relative min-h-[100svh] sm:min-h-[90svh] flex flex-col justify-end sm:justify-center overflow-hidden pb-6 sm:pb-24 pt-4 sm:pt-0">
@@ -458,19 +455,24 @@ export default function Landing() {
         {/* === 데스크탑(웹) 전용 컨텐츠 === */}
         <div className="hidden sm:flex relative z-10 max-w-7xl mx-auto w-full px-5 md:px-8 pt-4 pb-10 flex-col">
           <div className="flex-1 flex flex-col items-center text-center relative w-full">
-            <h1 className="font-black leading-[1.1] tracking-tighter text-[11vw] sm:text-7xl md:text-8xl lg:text-[7.5rem] uppercase w-full">
-              <span className="sr-only">
-                올클(ALL-CLEAR) 헌옷 방문수거 및 당일 현금 정산 - 화성 동탄 용인 수지 수원 성남 분당 오산 헌옷 파는 곳 ·{' '}
-              </span>
-              <span className="block reveal text-gray-900 transition-colors hover:text-gray-700">
-                Old Clothes,
-              </span>
-              <span className="block reveal reveal-delay-1 text-transparent bg-clip-text bg-gradient-to-r from-primary-600 to-sky-400 mt-1 md:mt-2">
-                All Clear.
-              </span>
-            </h1>
+            <LucianHeroHeadline
+              lines={['Old Clothes,', 'All Clear.']}
+              accentWordCount={2}
+              className="font-black leading-[1.08] tracking-tighter text-[10vw] sm:text-7xl md:text-8xl lg:text-[7.2rem] uppercase w-full text-slate-900"
+            />
+            <span className="sr-only">
+              올클(ALL-CLEAR) 헌옷 방문수거 및 당일 현금 정산 - 화성 동탄 용인 수지 수원 성남 분당 오산 헌옷 파는 곳
+            </span>
+          </div>
 
-            
+          <div className="mt-8 w-full max-w-2xl mx-auto">
+            <LucianStatsCounter
+              items={[
+                { value: 6, suffix: '개 시', label: '경기 남부 직영 권역' },
+                { value: 20, suffix: 'kg+', label: '최소 방문수거 기준' },
+                { value: 100, suffix: '%', label: '무게 계근 투명 정산' },
+              ]}
+            />
           </div>
 
           <div className="mt-12 md:mt-4 flex flex-col md:flex-row md:items-end md:justify-between w-full gap-8">
@@ -674,7 +676,7 @@ export default function Landing() {
               {[
                 { icon: '📱', title: '카카오로 간편 신청', desc: '주소와 수거 희망일만 선택' },
                 { icon: '📦', title: '문 앞에 담아두기', desc: '박스·가방·봉투 무엇이든 OK' },
-                { icon: '💰', title: '수거 후 바로 정산', 대sc: '무게 측정 후 알림톡으로 정산' },
+                { icon: '💰', title: '수거 후 바로 정산', desc: '무게 측정 후 알림톡으로 정산' },
               ].map((step, i) => (
                 <li key={i} className={`reveal reveal-delay-${i + 1} flex items-start gap-3 sm:gap-4`}>
                   <span className="shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-primary-50 border border-primary-100 flex items-center justify-center text-xl sm:text-2xl shadow-sm text-primary-600">
@@ -682,7 +684,7 @@ export default function Landing() {
                   </span>
                   <div>
                     <p className="font-extrabold text-sm sm:text-base text-gray-900">{step.title}</p>
-                    <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5 sm:mt-1 break-keep">{step.desc || step.대sc}</p>
+                    <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5 sm:mt-1 break-keep">{step.desc}</p>
                   </div>
                 </li>
               ))}
@@ -987,81 +989,70 @@ export default function Landing() {
             </p>
           </div>
 
-          <div className="space-y-4">
-
-            <details className="group bg-white rounded-2xl p-6 border border-gray-200 shadow-sm cursor-pointer [&_summary::-webkit-details-marker]:hidden">
-              <summary className="flex items-center justify-between font-extrabold text-base sm:text-lg text-gray-900 outline-none">
-                Q. 수거가능지역이 어떻게되나요?
-                <span className="transition group-open:rotate-180">
-                  <svg fill="none" height="24" shapeRendering="geometricPrecision" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="24"><path d="M6 9l6 6 6-6"></path></svg>
-                </span>
-              </summary>
-              <p className="text-gray-600 mt-4 leading-relaxed font-medium text-sm sm:text-base">
-                A. 올클 본점 전담 수거 권역은 <strong>수원시, 화성시(만세구 제외), 용인시, 오산시, 성남시, 광주시</strong>입니다. 해당 6대 지역은 당일 접수 및 빠른 비대면 방문 수거가 가능합니다.
-              </p>
-            </details>
-
-            <details className="group bg-white rounded-2xl p-6 border border-gray-200 shadow-sm cursor-pointer [&_summary::-webkit-details-marker]:hidden">
-              <summary className="flex items-center justify-between font-extrabold text-base sm:text-lg text-gray-900 outline-none">
-                Q. 헌옷 방문수거 최소 기준 무게와 품목은 어떻게 되나요?
-                <span className="transition group-open:rotate-180">
-                  <svg fill="none" height="24" shapeRendering="geometricPrecision" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="24"><path d="M6 9l6 6 6-6"></path></svg>
-                </span>
-              </summary>
-              <p className="text-gray-600 mt-4 leading-relaxed font-medium text-sm sm:text-base">
-                A. 무상 수거가 아닌 유상 매입 방식이기 때문에 기본적으로 <strong>헌옷 + 가방 + 신발 합산 20kg 이상</strong>(100리터 종량제 봉투 약 2개 분량)부터 방문 수거가 가능합니다. <br className="hidden sm:block" />
-                • <strong>별도 품목 안내:</strong> 헌책, 후라이팬·냄비류는 <strong>20kg 합산에는 포함되지 않으며</strong>, 옷·가방·신발 20kg 이상 수거 시 별도로 함께 수거 및 정산해 드립니다.<br className="hidden sm:block" />
-                • <strong>수거 불가 품목:</strong> <strong>겨울부츠</strong>는 수거 불가 품목입니다.
-              </p>
-            </details>
-
-            <details className="group bg-white rounded-2xl p-6 border border-gray-200 shadow-sm cursor-pointer [&_summary::-webkit-details-marker]:hidden">
-              <summary className="flex items-center justify-between font-extrabold text-base sm:text-lg text-gray-900 outline-none">
-                Q. 헌옷 수거 단가(비용)와 매입 가격은 얼마인가요?
-                <span className="transition group-open:rotate-180">
-                  <svg fill="none" height="24" shapeRendering="geometricPrecision" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="24"><path d="M6 9l6 6 6-6"></path></svg>
-                </span>
-              </summary>
-              <p className="text-gray-600 mt-4 leading-relaxed font-medium text-sm sm:text-base">
-                A. 올클의 헌옷 매입 단가는 시세에 따라 변동될 수 있으나, 일반적으로 kg당 일정 금액을 현금으로 당일 즉시 정산해 드립니다. 헌책 방문 수거나 고철(후라이팬, 냄비류) 등의 재활용품 매입 단가는 품목별로 다르게 책정되오니 수거 전 카카오톡 채널이나 기사님을 통해 정확한 단가표를 확인하실 수 있습니다. 안 입는 옷 버리는 법으로 고민하지 마시고 돈 받고 처분하세요!
-              </p>
-            </details>
-
-            <details className="group bg-white rounded-2xl p-6 border border-gray-200 shadow-sm cursor-pointer [&_summary::-webkit-details-marker]:hidden">
-              <summary className="flex items-center justify-between font-extrabold text-base sm:text-lg text-gray-900 outline-none">
-                Q. 원하는 요일과 시간에 방문 수거가 가능한가요?
-                <span className="transition group-open:rotate-180">
-                  <svg fill="none" height="24" shapeRendering="geometricPrecision" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="24"><path d="M6 9l6 6 6-6"></path></svg>
-                </span>
-              </summary>
-              <p className="text-gray-600 mt-4 leading-relaxed font-medium text-sm sm:text-base">
-                A. 수거 신청 시 희망하는 날짜를 선택하실 수 있습니다. 다만 기사님의 동선에 따라 시간이 조율될 수 있으므로, 이삿날처럼 특정 일자에 무조건 수거가 필요한 경우에는 신청 시 '필수 수거'에 체크해주시거나 카카오톡 채널로 미리 문의해 주시면 최대한 일정을 맞춰드립니다. 비대면 수거도 완벽하게 지원하므로 집에 계시지 않아도 문 앞에만 내놓으시면 수거가 가능합니다.
-              </p>
-            </details>
-            {representativePhone && (
-              <details className="group bg-white rounded-2xl p-6 border border-gray-200 shadow-sm cursor-pointer [&_summary::-webkit-details-marker]:hidden">
-                <summary className="flex items-center justify-between font-extrabold text-base sm:text-lg text-gray-900 outline-none">
-                  Q. 카카오톡 로그인이 어려운데 문자로도 수거 신청이 가능한가요?
-                  <span className="transition group-open:rotate-180">
-                    <svg fill="none" height="24" shapeRendering="geometricPrecision" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="24"><path d="M6 9l6 6 6-6"></path></svg>
-                  </span>
-                </summary>
-                <p className="text-gray-600 mt-4 leading-relaxed font-medium text-sm sm:text-base">
-                  A. 네, 가능합니다! 본인 휴대폰으로 대표번호(<strong>{representativePhone}</strong>)에 <strong>도로명 상세주소(동·호수) · 공동현관 출입번호 · 예상 물량(20kg 이상) · 수거 희망일</strong>을 문자로 보내주시면 시스템에 실시간 자동 접수되며, 확인 후 방문 일정을 안내해 드립니다.
-                </p>
-              </details>
-            )}
-          </div>
+          <LucianFaqAccordion
+            items={[
+              {
+                q: '수거가능지역이 어떻게되나요?',
+                a: '올클 본점 전담 수거 권역은 수원시, 화성시(만세구 제외), 용인시, 오산시, 성남시, 광주시입니다. 해당 6대 지역은 당일 접수 및 빠른 비대면 방문 수거가 가능합니다.',
+              },
+              {
+                q: '헌옷 방문수거 최소 기준 무게와 품목은 어떻게 되나요?',
+                a: '무상 수거가 아닌 유상 매입 방식이기 때문에 기본적으로 헌옷 + 가방 + 신발 합산 20kg 이상(100리터 종량제 봉투 약 2개 분량)부터 방문 수거가 가능합니다. 헌책, 후라이팬·냄비류는 20kg 합산에는 포함되지 않으며 별도로 함께 수거·정산해 드립니다. 겨울부츠는 수거 불가 품목입니다.',
+              },
+              {
+                q: '헌옷 수거 단가(비용)와 매입 가격은 얼마인가요?',
+                a: '올클의 헌옷 매입 단가는 시세에 따라 변동될 수 있으나, 일반적으로 kg당 일정 금액을 현금으로 당일 즉시 정산해 드립니다. 헌책이나 후라이팬·냄비류 등 품목별 정확한 단가는 수거 전 카카오톡 채널이나 기사님을 통해 확인하실 수 있습니다.',
+              },
+              {
+                q: '원하는 요일과 시간에 방문 수거가 가능한가요?',
+                a: '수거 신청 시 희망하는 날짜를 선택하실 수 있습니다. 기사님 동선에 따라 시간이 조율되며, 이삿날처럼 특정 일자에 꼭 필요한 경우 필수 수거 체크 및 카카오톡 채널 문의를 남겨주시면 최대한 맞춰드립니다. 문 앞 비대면 수거도 완벽 지원합니다.',
+              },
+              ...(representativePhone
+                ? [
+                    {
+                      q: '카카오톡 로그인이 어려운데 문자로도 수거 신청이 가능한가요?',
+                      a: `네, 가능합니다! 본인 휴대폰으로 대표번호(${representativePhone})에 도로명 상세주소(동·호수), 공동현관 출입번호, 예상 물량(20kg 이상), 수거 희망일을 문자로 보내주시면 실시간 자동 접수됩니다.`,
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </div>
       </section>
 
-      {/* ================= 고객 후기 (SEO 최적화 시맨틱 그리드 & JSON-LD 스키마) ================= */}
+      {/* ================= 고객 후기 하이라이트 스택 (#422) + SEO 리뷰 그리드 ================= */}
+      {reviews.length > 0 && (
+        <section className="py-12 bg-white border-t border-slate-100">
+          <div className="max-w-5xl mx-auto px-5 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+            <div>
+              <span className="inline-block py-1 px-3 rounded-full bg-blue-50 text-blue-700 text-xs font-extrabold mb-3 border border-blue-100">
+                실제 수거 후기 스포트라이트
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-3 break-keep">
+                수거 후 고객님이 직접 남겨주신<br />생생한 정산 후기
+              </h2>
+              <p className="text-sm text-slate-600 font-medium leading-relaxed break-keep">
+                좌우 화살표를 눌러 실제 완료된 영수증 기반 후기 카드를 미리 살펴보세요.
+              </p>
+            </div>
+            <LucianReviewDeck
+              reviews={reviews.slice(0, 6).map((r) => ({
+                id: r.id,
+                text: r.text,
+                authorName: r.authorName,
+                region: r.region,
+                stars: r.stars,
+              }))}
+            />
+          </div>
+        </section>
+      )}
       <SeoReviewSection reviews={reviews} />
 
 {/* ================= 진행중인 이벤트 ================= */}
       <section id="event" className="relative min-h-[auto] sm:min-h-[100svh] flex items-center scroll-mt-16 py-16 sm:py-24 overflow-hidden bg-sky-50">
         <div className="relative z-10 max-w-5xl mx-auto w-full px-5 text-center">
-          <span className="reveal inline-block py-1.5 px-4 rounded-full bg-red-100 text-red-600 text-sm font-extrabold mb-6 border border-red-200 shadow-sm animate-bounce">
+          <span className="reveal inline-block py-1.5 px-4 rounded-full bg-rose-100 text-rose-700 text-xs font-extrabold mb-6 border border-rose-200 shadow-xs">
             EVENT
           </span>
           <h2 className="reveal reveal-delay-1 text-4xl sm:text-6xl md:text-7xl font-black tracking-tight leading-tight text-gray-900 mb-10">
@@ -1183,42 +1174,31 @@ export default function Landing() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-2 gap-4 sm:gap-8 lg:gap-12">
-            {/* 데이터 카드 1 */}
-            <div className="reveal reveal-delay-1 bg-white/70 backdrop-blur-md rounded-2xl sm:rounded-3xl p-4 sm:p-10 border border-gray-100 shadow-sm hover:-translate-y-1 transition-transform">
-              <div className="text-3xl sm:text-5xl mb-3 sm:mb-6">💧</div>
-              <h4 className="text-base sm:text-2xl font-black text-gray-900 mb-2 sm:mb-3">물 2,700L 절약</h4>
-              <p className="text-xs sm:text-base text-gray-600 font-medium leading-relaxed mb-4 sm:mb-6 break-keep">
-                티셔츠 생산엔 <strong>2,700리터</strong>의 물이 소비됩니다. <strong>약 2.5년 마실 양</strong>으로, 재활용 시 수자원을 보호합니다.
-              </p>
-            </div>
-
-            {/* 데이터 카드 2 */}
-            <div className="reveal reveal-delay-2 bg-white/70 backdrop-blur-md rounded-2xl sm:rounded-3xl p-4 sm:p-10 border border-gray-100 shadow-sm hover:-translate-y-1 transition-transform">
-              <div className="text-3xl sm:text-5xl mb-3 sm:mb-6">🌲</div>
-              <h4 className="text-base sm:text-2xl font-black text-gray-900 mb-2 sm:mb-3">탄소 배출 19.5kg 감축</h4>
-              <p className="text-xs sm:text-base text-gray-600 font-medium leading-relaxed mb-4 sm:mb-6 break-keep">
-                중고 의류 착용은 평균 <strong>19.5kg 온실가스 감축</strong> 효과를 주며, <strong>소나무 3그루 1년 흡수량</strong>과 같습니다.
-              </p>
-            </div>
-
-            {/* 데이터 카드 3 */}
-            <div className="reveal reveal-delay-1 bg-white/70 backdrop-blur-md rounded-2xl sm:rounded-3xl p-4 sm:p-10 border border-gray-100 shadow-sm hover:-translate-y-1 transition-transform">
-              <div className="text-3xl sm:text-5xl mb-3 sm:mb-6">⏳</div>
-              <h4 className="text-base sm:text-2xl font-black text-gray-900 mb-2 sm:mb-3">탄소 발자국 25% 감소</h4>
-              <p className="text-xs sm:text-base text-gray-600 font-medium leading-relaxed mb-4 sm:mb-6 break-keep">
-                옷의 수명을 <strong>단 1년만 연장</strong>해도 의류 산업의 <strong>탄소 발자국을 약 25%</strong> 줄일 수 있습니다.
-              </p>
-            </div>
-
-            {/* 데이터 카드 4 */}
-            <div className="reveal reveal-delay-2 bg-white/70 backdrop-blur-md rounded-2xl sm:rounded-3xl p-4 sm:p-10 border border-gray-100 shadow-sm hover:-translate-y-1 transition-transform">
-              <div className="text-3xl sm:text-5xl mb-3 sm:mb-6">🔥</div>
-              <h4 className="text-base sm:text-2xl font-black text-gray-900 mb-2 sm:mb-3">매년 폐의류 80만 톤</h4>
-              <p className="text-xs sm:text-base text-gray-600 font-medium leading-relaxed mb-4 sm:mb-6 break-keep">
-                매년 쏟아지는 <strong>80만 톤 이상의 옷</strong>이 매립/소각되는 것을 막고 막대한 환경 비용을 절감합니다.
-              </p>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+            <LucianFeatureTile
+              icon={<Droplets size={20} />}
+              accentClass="bg-sky-50 text-sky-600"
+              title="물 2,700L 절약"
+              description="티셔츠 생산에 소비되는 약 2.5년치 식수 분량의 수자원을 재활용을 통해 보호합니다."
+            />
+            <LucianFeatureTile
+              icon={<Trees size={20} />}
+              accentClass="bg-emerald-50 text-emerald-600"
+              title="탄소 배출 19.5kg 감축"
+              description="의류 재사용 시 소나무 3그루가 1년간 흡수하는 수준의 온실가스 감축 효과가 발생합니다."
+            />
+            <LucianFeatureTile
+              icon={<Clock size={20} />}
+              accentClass="bg-blue-50 text-blue-600"
+              title="탄소 발자국 25% 감소"
+              description="옷의 수명을 단 1년만 연장해도 의류 산업의 환경 탄소 발자국을 약 25% 줄일 수 있습니다."
+            />
+            <LucianFeatureTile
+              icon={<Recycle size={20} />}
+              accentClass="bg-amber-50 text-amber-600"
+              title="연간 폐의류 80만 톤"
+              description="해마다 버려지는 폐의류가 소각·매립되는 것을 막고 깨끗한 자원 선순환을 만듭니다."
+            />
           </div>
         </div>
 

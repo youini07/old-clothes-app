@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { getGlobalSettingsCached } from '../utils/globalSettingsCache';
+import { useLucianToast } from './lucian';
 
 export default function GlobalPopupBanner() {
+  const toast = useLucianToast();
   const [popupImageUrl, setPopupImageUrl] = useState<string | null>(null);
   const [isVisible, setIsVisible] = useState(false);
   const location = useLocation();
@@ -45,13 +47,19 @@ export default function GlobalPopupBanner() {
     const oneWeekFromNow = new Date().getTime() + 7 * 24 * 60 * 60 * 1000;
     localStorage.setItem('hide_popup_until', oneWeekFromNow.toString());
     setIsVisible(false);
+    toast.info('일주일 동안 팝업을 다시 표시하지 않습니다.');
   };
 
   if (!isVisible || !popupImageUrl) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center pointer-events-none p-4">
-      <div className="relative bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col pointer-events-auto w-[270px] sm:w-[310px]">
+    <div className="ux fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/35 backdrop-blur-[2px] p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="이벤트 안내 팝업"
+        className="relative bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col w-[280px] sm:w-[320px] animate-in fade-in zoom-in-95 duration-200"
+      >
         
         {/* Popup Image */}
         <a href="#event" onClick={handleClose} className="relative w-full h-auto cursor-pointer block group">

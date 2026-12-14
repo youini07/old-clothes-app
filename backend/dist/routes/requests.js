@@ -18,6 +18,8 @@ const prisma_1 = require("../lib/prisma");
 const authMiddleware_1 = require("../middleware/authMiddleware");
 const validateMiddleware_1 = require("../middleware/validateMiddleware");
 const notificationService_1 = require("../services/notificationService");
+const socket_1 = require("../socket");
+const requestLifecycleHelpers_1 = require("../lib/requestLifecycleHelpers");
 const router = express_1.default.Router();
 // 왜: 목록 API에서 분리된 대용량 Base64 사진(고객 포장 사진, 수거 증빙 사진, 품목별 사진)을
 // 사용자가 상세/사진 보기를 클릭했을 때만 단건으로 온디맨드(On-Demand) 조회하고 브라우저 캐시를 적용하여 Egress를 절감함
@@ -281,13 +283,25 @@ router.get('/', authMiddleware_1.authenticate, (req, res) => __awaiter(void 0, v
 // 관리자용 - 기사 배정 API (드래그 앤 드롭 연동용, 인증 필수)
 router.patch('/:id/assign', authMiddleware_1.authenticate, (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const { id } = req.params;
-    const driverId = typeof req.body.driverId === 'string' ? req.body.driverId : undefined;
+    const driverId = typeof req.body.driverId === 'string' && req.body.driverId.trim() ? req.body.driverId.trim() : undefined;
     try {
+        const existing = yield prisma_1.prisma.request.findUnique({
+            where: { id },
+            select: { id: true, partnerId: true, status: true },
+        });
+        if (!existing) {
+            return res.status(404).json({ error: '수거 신청건을 찾을 수 없습니다.' });
+        }
+        const nextStatus = driverId
+            ? 'ASSIGNED'
+            : existing.partnerId
+                ? 'ASSIGNED'
+                : 'PENDING';
         const updatedRequest = yield prisma_1.prisma.request.update({
             where: { id },
             data: {
                 driverId: driverId || null,
-                status: driverId ? 'ASSIGNED' : 'PENDING'
+                status: nextStatus,
             },
             select: prisma_1.REQUEST_LIGHT_SELECT,
         });
@@ -361,11 +375,26 @@ router.patch('/:id/customer-photo', authMiddleware_1.optionalAuthenticate, (req,
 }));
 // 고객 수거 취소 API (수거 완료 전까지 가능)
 router.patch('/:id/cancel', authMiddleware_1.optionalAuthenticate, (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
     try {
         const id = req.params.id;
         const existingRequest = yield prisma_1.prisma.request.findUnique({
             where: { id },
-            select: { id: true, customerId: true, status: true },
+            select: {
+                id: true,
+                customerId: true,
+                partnerId: true,
+                driverId: true,
+                regionId: true,
+                userName: true,
+                phone: true,
+                address: true,
+                sigungu: true,
+                rawSmsText: true,
+                desiredDate: true,
+                confirmedDate: true,
+                status: true,
+            },
         });
         if (!existingRequest) {
             return res.status(404).json({ error: '수거 신청건을 찾을 수 없습니다.' });
@@ -379,9 +408,74 @@ router.patch('/:id/cancel', authMiddleware_1.optionalAuthenticate, (req, res) =>
         }
         const updatedRequest = yield prisma_1.prisma.request.update({
             where: { id },
-            data: { status: 'CANCELLED' },
+            data: {
+                status: 'CANCELLED',
+                driverId: null,
+                orderIndex: 0,
+            },
             select: prisma_1.REQUEST_LIGHT_SELECT,
         });
+        const visitDate = existingRequest.confirmedDate || existingRequest.desiredDate || null;
+        // 왜 관리자/기사 화면 즉시 반영 및 새로고침 후 알람 유지를 함께 처리하는가:
+        // 취소 건은 관리자의 수거리스트·캘린더·기사 동선에서 즉시 빠지고, 오프라인 관리자도 추후 벨 알림에서 확인할 수 있어야 하기 때문입니다.
+        let createdNotifications = [];
+        let targetPartnerIds = [];
+        try {
+            yield (0, requestLifecycleHelpers_1.ensureCancelNotificationTable)(prisma_1.prisma);
+            const targetPartners = yield (0, requestLifecycleHelpers_1.resolveTargetPartnersForCancel)(prisma_1.prisma, existingRequest);
+            targetPartnerIds = targetPartners.map((p) => p.id);
+            const rows = targetPartners.length > 0
+                ? targetPartners.map((partner) => ({
+                    requestId: id,
+                    partnerId: partner.id,
+                    customerName: existingRequest.userName,
+                    phone: existingRequest.phone,
+                    address: existingRequest.address,
+                    sigungu: existingRequest.sigungu,
+                    visitDate,
+                }))
+                : [
+                    {
+                        requestId: id,
+                        partnerId: null,
+                        customerName: existingRequest.userName,
+                        phone: existingRequest.phone,
+                        address: existingRequest.address,
+                        sigungu: existingRequest.sigungu,
+                        visitDate,
+                    },
+                ];
+            createdNotifications = yield Promise.all(rows.map((row) => prisma_1.prisma.cancelNotification.create({ data: row })));
+            targetPartners.forEach((partner) => {
+                if (partner.phone && partner.useBizMessage) {
+                    (0, notificationService_1.sendCancelledRequestToPartner)(partner.phone, existingRequest.userName, existingRequest.address, visitDate, partner.useBizMessage).catch((err) => console.error('고객 취소 알림톡 전송 실패:', err));
+                }
+            });
+        }
+        catch (notifyErr) {
+            console.error('취소 알림 기록/발송 중 경고:', notifyErr);
+        }
+        try {
+            const io = (0, socket_1.getIo)();
+            io.emit('requests_reordered', { reason: 'cancelled', requestId: id });
+            io.emit('request_cancelled', {
+                id: ((_a = createdNotifications[0]) === null || _a === void 0 ? void 0 : _a.id) || id,
+                requestId: id,
+                partnerId: existingRequest.partnerId,
+                driverId: existingRequest.driverId,
+                targetPartnerIds,
+                notifications: createdNotifications,
+                customerName: existingRequest.userName,
+                phone: existingRequest.phone,
+                address: existingRequest.address,
+                sigungu: existingRequest.sigungu,
+                visitDate,
+                cancelledAt: new Date().toISOString(),
+            });
+        }
+        catch (_b) {
+            // 소켓 초기화 전 안전 무시
+        }
         res.json({ message: '수거 신청이 취소되었습니다.', request: updatedRequest });
     }
     catch (error) {

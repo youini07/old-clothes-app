@@ -1,0 +1,256 @@
+/* Lucian UX/UI Prompt Domain Components · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/
+   포함 요소: #016 별점 입력, #025 테두리 라벨 입력, #044 FAQ 아코디언, #087 수거 단계 트럭,
+              #212 스마트 헤더, #261 별점 필터 막대, #403 로그인 카드, #419 히어로 헤드라인,
+              #420 기능 타일, #422 후기 카드 더미, #426 숫자 오도미터, #433 컨트롤, #446 별점 요약 */
+
+/* #016 별점 인터랙티브 입력 */
+.u016-stars { display: inline-flex; gap: 6px; border-radius: 14px; }
+.u016-s {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  background: none;
+  transition: transform .35s var(--ux-spring);
+}
+.u016-s:hover { transform: scale(1.12) rotate(-6deg); }
+.u016-s.is-pop { animation: u016-pop .5s var(--ux-spring); }
+@keyframes u016-pop { 0%{transform:scale(1)} 35%{transform:scale(1.28) rotate(10deg)} 100%{transform:scale(1)} }
+
+/* #025 테두리로 떠오르는 라벨 입력 */
+.u025-f { position: relative; }
+.u025-box { position: relative; height: 54px; }
+.u025-in {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 16px 40px 2px 16px;
+  border: 0;
+  outline: 0;
+  border-radius: 14px;
+  background: var(--ux-surface);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ux-ink);
+}
+.u025-line { position: absolute; inset: 0; display: flex; pointer-events: none; border-radius: 14px; }
+.u025-line i { display: block; border: 1.5px solid var(--ux-line-2); transition: border-color .3s var(--ux-ease); }
+.u025-line .l { width: 12px; border-right: 0; border-radius: 14px 0 0 14px; }
+.u025-line .g { width: var(--gap, 0px); border-left: 0; border-right: 0; transition: width .32s var(--ux-ease), border-color .3s var(--ux-ease); }
+.u025-line .r { flex: 1; border-left: 0; border-radius: 0 14px 14px 0; }
+.u025-f.is-up .u025-line .g { border-top-color: transparent !important; }
+.u025-f.is-focus .u025-line i { border-color: var(--ux-accent); border-width: 2px; }
+.u025-f.is-bad .u025-line i { border-color: var(--ux-danger); }
+.u025-f.is-ok .u025-line i { border-color: var(--ux-mint); }
+.u025-lab {
+  position: absolute;
+  left: 16px;
+  top: 17px;
+  padding: 0 4px;
+  margin-left: -4px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ux-ink-3);
+  transform-origin: 0 0;
+  pointer-events: none;
+  white-space: nowrap;
+  transition: transform .32s var(--ux-ease), color .3s var(--ux-ease);
+}
+.u025-f.is-up .u025-lab { transform: translate(0, -25px) scale(.8); color: var(--ux-ink-2); font-weight: 700; }
+.u025-f.is-focus .u025-lab { color: var(--ux-accent); }
+.u025-f.is-bad .u025-lab { color: var(--ux-danger); }
+.u025-f.is-up .u025-in { padding-top: 6px; }
+.u025-f.is-shake .u025-box { animation: u025-shake .42s var(--ux-ease); }
+@keyframes u025-shake { 20%{transform:translateX(-7px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(2px)} }
+
+/* #044 부드러운 아코디언 */
+.u044-wrap { display: flex; flex-direction: column; gap: 10px; }
+.u044-it {
+  border-radius: 18px;
+  background: var(--ux-surface);
+  box-shadow: 0 0 0 1px var(--ux-line);
+  transition: box-shadow .4s var(--ux-ease), transform .45s var(--ux-spring);
+}
+.u044-it.open { box-shadow: 0 0 0 1px var(--ux-line-2), 0 18px 34px -22px var(--ux-shadow-strong); transform: translateY(-1px); }
+.u044-q {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  color: var(--ux-ink);
+  text-align: left;
+}
+.u044-n { font-size: 12px; font-weight: 800; color: var(--ux-ink-3); font-variant-numeric: tabular-nums; }
+.u044-it.open .u044-n { color: var(--ux-accent); }
+.u044-t { flex: 1; }
+.u044-pm {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ux-surface-2);
+  transition: background-color .3s var(--ux-ease), transform .4s var(--ux-spring);
+}
+.u044-pm::before, .u044-pm::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11px;
+  height: 2px;
+  margin: -1px 0 0 -5.5px;
+  border-radius: 2px;
+  background: var(--ux-ink);
+  transition: transform .45s var(--ux-spring), background-color .3s;
+}
+.u044-pm::after { transform: rotate(90deg); }
+.u044-it.open .u044-pm { background: var(--ux-ink); }
+.u044-it.open .u044-pm::before, .u044-it.open .u044-pm::after { background: var(--ux-surface); }
+.u044-it.open .u044-pm::after { transform: rotate(180deg); }
+.u044-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--ux-ease); }
+.u044-it.open .u044-body { grid-template-rows: 1fr; }
+.u044-body > div { overflow: hidden; min-height: 0; }
+.u044-a { padding: 0 18px 16px 42px; font-size: 14px; line-height: 1.65; color: var(--ux-ink-2); }
+
+/* #087 수거 단계 트럭 프로그레스 */
+.u087-card {
+  padding: 18px 18px 16px;
+  border-radius: 22px;
+  background: var(--ux-surface);
+  box-shadow: 0 0 0 1px var(--ux-line), 0 18px 34px -24px var(--ux-shadow-strong);
+}
+.u087-trk { position: relative; height: 58px; margin: 10px 8px 0; }
+.u087-line { position: absolute; left: 8px; right: 8px; top: 38px; height: 4px; border-radius: 2px; background: var(--ux-surface-3); }
+.u087-line i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ux-accent), var(--ux-mint));
+  transform-origin: 0 50%;
+  transform: scaleX(var(--p, 0));
+  transition: transform .85s cubic-bezier(.5, 0, .2, 1);
+}
+.u087-dots { position: absolute; left: 0; right: 0; top: 32px; display: flex; justify-content: space-between; }
+.u087-dots span { width: 16px; height: 16px; border-radius: 50%; background: var(--ux-surface); box-shadow: inset 0 0 0 3px var(--ux-surface-3); transition: box-shadow .35s .25s; }
+.u087-dots span.on { box-shadow: inset 0 0 0 5px var(--ux-mint); }
+.u087-truck {
+  position: absolute;
+  top: 0;
+  width: 40px;
+  height: 30px;
+  margin-left: -20px;
+  left: var(--pct, 0%);
+  transition: left .85s cubic-bezier(.5, 0, .2, 1);
+}
+.u087-labs { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; font-weight: 700; color: var(--ux-ink-3); }
+.u087-labs span.on { color: var(--ux-ink); font-weight: 800; }
+
+/* #212 스크롤 반응형 스마트 헤더 */
+.u212-hd {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--ux-line);
+  transition: transform .35s var(--ux-ease), box-shadow .3s;
+}
+.u212-hd.is-solid { box-shadow: 0 8px 24px -16px var(--ux-shadow-strong); }
+.u212-hd.is-hide { transform: translateY(-105%); }
+.u212-pg { position: absolute; left: 0; bottom: -1px; height: 2px; background: var(--ux-accent); transition: width .1s linear; }
+
+/* #419 히어로 단어 등장 */
+.u419-w { display: inline-block; overflow: hidden; padding: 0 .02em .08em; margin-bottom: -.08em; vertical-align: top; }
+.u419-w > span { display: inline-block; transform: translateY(105%) rotate(3deg); transform-origin: 0 100%; animation: u419-word .8s cubic-bezier(.25, 1.35, .45, 1) forwards; animation-delay: calc(.08s + var(--i) * 70ms); }
+@keyframes u419-word { to { transform: none; } }
+.u419-w.gr > span { background: linear-gradient(100deg, var(--ux-accent), var(--ux-accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* #420 기능 타일 */
+.u420-t {
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--ux-surface);
+  box-shadow: 0 0 0 1px var(--ux-line), 0 4px 12px -8px var(--ux-shadow);
+  transition: transform .45s cubic-bezier(.3, 1.5, .5, 1), box-shadow .35s var(--ux-ease);
+}
+.u420-t:hover, .u420-t:focus-visible {
+  transform: translateY(-4px);
+  box-shadow: 0 0 0 1px var(--ux-line-2), 0 18px 32px -18px var(--ux-shadow-strong);
+}
+
+/* #422 후기 카드 더미 */
+.u422-st { position: relative; width: 100%; max-width: 340px; height: 200px; touch-action: pan-y; outline: none; }
+.u422-cd {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--ux-surface);
+  box-shadow: 0 0 0 1px var(--ux-line), 0 18px 36px -22px var(--ux-shadow-strong);
+  transform-origin: 50% 100%;
+  transition: transform .6s cubic-bezier(.3, 1.35, .5, 1), opacity .4s var(--ux-ease);
+  user-select: none;
+}
+
+/* #426 숫자 오도미터 스트립 */
+.u426-cd {
+  display: grid;
+  border-radius: 20px;
+  background: var(--ux-surface);
+  box-shadow: 0 0 0 1px var(--ux-line), 0 16px 34px -24px var(--ux-shadow-strong);
+}
+
+/* #433 체크박스·라디오·스위치 */
+.u433-row { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+.u433-in { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.u433-sw {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--ux-surface-3);
+  box-shadow: inset 0 0 0 1px var(--ux-line);
+  transition: background-color .3s var(--ux-ease);
+}
+.u433-sw::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+  transition: transform .5s cubic-bezier(.3, 1.5, .5, 1);
+}
+.u433-in:checked + .u433-sw { background: var(--ux-accent); }
+.u433-in:checked + .u433-sw::after { transform: translateX(20px); }
+
+/* #446 별점 요약 막대 */
+.u446-bar { position: relative; height: 8px; border-radius: 4px; background: var(--ux-surface-3); overflow: hidden; }
+.u446-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #F59E0B;
+  transform-origin: left;
+  transition: transform .8s var(--ux-spring);
+}

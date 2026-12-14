@@ -17,6 +17,18 @@ import { resolveServerRootUrl } from '../utils/apiUrl';
 import SmsAutoConfigModal from '../components/SmsAutoConfigModal';
 import AdminSettingsView from '../components/AdminSettingsView';
 import { RequestSourceBadge, RawSmsPreviewBox } from '../components/SmsRequestBadge';
+import {
+  LucianCancelBell,
+  LucianEmptyState,
+  LucianPagination,
+  LucianSkeletonCard,
+  LucianSlidingTabs,
+  useLucianConfirm,
+  useLucianToast,
+  type CancelAlertItem,
+} from '../components/lucian';
+import { formatDateInputValue, sortRequestsByEffectiveDate } from '../utils/requestOrder';
+import { playCancelChime, showBrowserCancelNotification } from '../utils/cancelAlertAudio';
 
 interface RequestItem {
   id: string;
@@ -115,12 +127,25 @@ interface Driver {
 }
 
 export default function AdminDashboard() {
+  const toast = useLucianToast();
+  const confirmDialog = useLucianConfirm();
   const [requests, setRequests] = useState<RequestItem[]>([]);
   const [requestSearchTerm, setRequestSearchTerm] = useState('');
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [loading, setLoading] = useState(true);
   const [authToken, setAuthToken] = useState<string | null>(localStorage.getItem('admin_token'));
   const [activeView, setActiveView] = useState<'calendar' | 'dispatch' | 'mapDispatch' | 'stats' | 'settings' | 'board'>('calendar');
+
+  // 고객 취소 실시간/영속 알림 벨 상태
+  const [cancelAlerts, setCancelAlerts] = useState<CancelAlertItem[]>([]);
+  const [unreadCancelCount, setUnreadCancelCount] = useState(0);
+  const [cancelRingSignal, setCancelRingSignal] = useState(0);
+  const [isAlertMuted, setIsAlertMuted] = useState<boolean>(() => localStorage.getItem('allclear_alert_muted') === 'true');
+  const isAlertMutedRef = useRef(isAlertMuted);
+  useEffect(() => {
+    isAlertMutedRef.current = isAlertMuted;
+    localStorage.setItem('allclear_alert_muted', String(isAlertMuted));
+  }, [isAlertMuted]);
 
   // 달력 뷰 전용 상태 (월 단위 조회로 성능 개선)
   const [calendarRequests, setCalendarRequests] = useState<RequestItem[]>([]);
@@ -270,7 +295,21 @@ export default function AdminDashboard() {
   const [addressTarget, setAddressTarget] = useState<'manual' | 'edit'>('manual');
 
   const [isEditRequestModalOpen, setIsEditRequestModalOpen] = useState(false);
-  const [editRequestForm, setEditRequestForm] = useState({ id: '', userName: '', phone: '', address: '', detailAddress: '', estimatedVolume: '', desiredDate: '', rawSmsText: '' });
+  const [editRequestForm, setEditRequestForm] = useState({
+    id: '',
+    userName: '',
+    phone: '',
+    address: '',
+    detailAddress: '',
+    zipCode: '',
+    sigungu: '',
+    bname: '',
+    estimatedVolume: '',
+    desiredDate: '',
+    confirmedDate: '',
+    rawSmsText: '',
+    isAppCustomer: false,
+  });
   const [isSubmittingEditRequest, setIsSubmittingEditRequest] = useState(false);
   const [isSmsAutoModalOpen, setIsSmsAutoModalOpen] = useState(false);
   const [requestSourceFilter, setRequestSourceFilter] = useState<'ALL' | 'SMS' | 'WEB' | 'MANUAL'>('ALL');
@@ -519,23 +558,34 @@ export default function AdminDashboard() {
     e.preventDefault();
     setIsSubmittingEditRequest(true);
     try {
-      const response = await axios.patch(`${import.meta.env.VITE_API_URL}/admin/requests/${editRequestForm.id}`, {
-        ...editRequestForm
-      }, {
+      const payload: Record<string, any> = {
+        userName: editRequestForm.userName,
+        phone: editRequestForm.phone,
+        address: editRequestForm.address,
+        detailAddress: editRequestForm.detailAddress,
+        zipCode: editRequestForm.zipCode || undefined,
+        sigungu: editRequestForm.sigungu || undefined,
+        bname: editRequestForm.bname || undefined,
+        estimatedVolume: editRequestForm.estimatedVolume,
+        desiredDate: editRequestForm.desiredDate || undefined,
+        confirmedDate: editRequestForm.confirmedDate ? editRequestForm.desiredDate || undefined : undefined,
+      };
+      const response = await axios.patch(`${import.meta.env.VITE_API_URL}/admin/requests/${editRequestForm.id}`, payload, {
         headers: { Authorization: `Bearer ${authToken}` }
       });
       setIsEditRequestModalOpen(false);
       
       if (response.data.request) {
         setRequests(prev => prev.map(r => r.id === editRequestForm.id ? { ...r, ...response.data.request } : r));
+        setCalendarRequests(prev => prev.map(r => r.id === editRequestForm.id ? { ...r, ...response.data.request } : r));
       } else {
         fetchData();
       }
       
-      alert('수거 요청 정보가 수정되었습니다.');
+      toast.success('수거 요청 정보가 저장되었습니다.');
     } catch (error) {
       console.error('수정 실패:', error);
-      alert('수정 중 오류가 발생했습니다.');
+      toast.error('정보 수정 중 오류가 발생했습니다.');
     } finally {
       setIsSubmittingEditRequest(false);
     }
@@ -545,15 +595,21 @@ export default function AdminDashboard() {
     const cleanAddr = req.address && req.address.startsWith('[주소확인필요]')
       ? req.address.replace(/^\[주소확인필요\]\s*/, '')
       : (req.address || '');
+    const effectiveDateStr = formatDateInputValue(req.confirmedDate || req.desiredDate);
     setEditRequestForm({
       id: req.id,
       userName: req.userName || '',
       phone: req.phone || '',
       address: cleanAddr,
       detailAddress: req.detailAddress || '',
+      zipCode: (req as any).zipCode || '',
+      sigungu: req.sigungu || '',
+      bname: req.bname || '',
       estimatedVolume: req.estimatedVolume || '',
-      desiredDate: req.desiredDate ? new Date(req.desiredDate).toISOString().split('T')[0] : '',
-      rawSmsText: req.rawSmsText || ''
+      desiredDate: effectiveDateStr,
+      confirmedDate: req.confirmedDate ? formatDateInputValue(req.confirmedDate) : '',
+      rawSmsText: req.rawSmsText || '',
+      isAppCustomer: Boolean(req.customerId),
     });
     setIsEditRequestModalOpen(true);
   };
@@ -573,10 +629,10 @@ export default function AdminDashboard() {
       setIsManualModalOpen(false);
       setManualForm({ userName: '', phone: '', address: '', detailAddress: '', estimatedWeight: '', estimatedVolume: '', desiredDate: '' });
       fetchData();
-      alert('수동 접수가 완료되었습니다.');
+      toast.success('비회원(전화) 수거 접수가 등록되었습니다.');
     } catch (error) {
       console.error('수동 접수 실패:', error);
-      alert('접수 처리 중 오류가 발생했습니다.');
+      toast.error('접수 처리 중 오류가 발생했습니다.');
     } finally {
       setIsSubmittingManual(false);
     }
@@ -591,7 +647,14 @@ export default function AdminDashboard() {
     if (addressTarget === 'manual') {
       setManualForm(prev => ({ ...prev, address: data.address, detailAddress: '' }));
     } else {
-      setEditRequestForm(prev => ({ ...prev, address: data.address, detailAddress: '' }));
+      setEditRequestForm(prev => ({
+        ...prev,
+        address: data.address,
+        zipCode: data.zonecode || prev.zipCode || '',
+        sigungu: data.sigungu || prev.sigungu || '',
+        bname: data.bname || prev.bname || '',
+        detailAddress: '',
+      }));
     }
   };
 
@@ -748,9 +811,54 @@ export default function AdminDashboard() {
     }
   };
 
+  const fetchCancelNotifications = async () => {
+    if (!authToken) return;
+    try {
+      const res = await axios.get(`${import.meta.env.VITE_API_URL}/admin/notifications/cancellations`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      setCancelAlerts(res.data.notifications || []);
+      setUnreadCancelCount(res.data.unreadCount || 0);
+    } catch {
+      // 취소 알림 로드 일시 실패 시 대시보드 동작 유지
+    }
+  };
+
+  const handleMarkCancelRead = async (id: string) => {
+    if (!authToken) return;
+    setCancelAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, isRead: true } : a)));
+    setUnreadCancelCount((prev) => Math.max(0, prev - 1));
+    try {
+      await axios.patch(
+        `${import.meta.env.VITE_API_URL}/admin/notifications/cancellations/${id}/read`,
+        {},
+        { headers: { Authorization: `Bearer ${authToken}` } }
+      );
+    } catch {
+      void fetchCancelNotifications();
+    }
+  };
+
+  const handleMarkAllCancelRead = async () => {
+    if (!authToken) return;
+    setCancelAlerts((prev) => prev.map((a) => ({ ...a, isRead: true })));
+    setUnreadCancelCount(0);
+    try {
+      await axios.patch(
+        `${import.meta.env.VITE_API_URL}/admin/notifications/cancellations/read-all`,
+        {},
+        { headers: { Authorization: `Bearer ${authToken}` } }
+      );
+      toast.success('고객 취소 알림을 모두 확인 처리했습니다.');
+    } catch {
+      void fetchCancelNotifications();
+    }
+  };
+
   useEffect(() => {
     if (authToken) {
       fetchData();
+      fetchCancelNotifications();
       if (page === 1) {
         fetchAdminInfo();
         fetchStats();
@@ -766,13 +874,37 @@ export default function AdminDashboard() {
   }, [authToken, page]);
 
   // 왜 Socket.IO 실시간 구독을 추가하는가:
-  // 사무실 공기계의 올클 문자자동접수 앱(allclear-app.apk)이 고객 문자를 서버로 직송하는 즉시
-  // 사장님 PC 대시보드 화면이 새로고침(F5) 없이 1초 만에 신규 문자 카드를 띄우도록 합니다.
+  // 사무실 공기계의 올클 문자자동접수 앱이 문자를 직송하거나 고객이 수거를 취소하는 즉시
+  // 사장님 PC 대시보드 화면이 새로고침 없이 리스트와 알림 벨을 즉시 갱신하도록 합니다.
   useEffect(() => {
     if (!authToken) return;
     const socket = io(resolveServerRootUrl(), { withCredentials: true });
     socket.on('requests_reordered', () => {
       void fetchData();
+      void fetchCancelNotifications();
+    });
+    socket.on('request_cancelled', (payload: any) => {
+      void fetchData();
+      void fetchCancelNotifications();
+
+      const userInfo = JSON.parse(localStorage.getItem('user_info') || '{}');
+      const myPartnerId = userInfo.partnerId || userInfo.id;
+      const isSuperAdmin = userInfo.role === 'SUPER_ADMIN';
+      const targetIds: string[] = Array.isArray(payload?.targetPartnerIds) ? payload.targetPartnerIds : [];
+      const isMine =
+        isSuperAdmin ||
+        !payload?.partnerId ||
+        payload.partnerId === myPartnerId ||
+        targetIds.includes(myPartnerId);
+      if (!isMine) return;
+
+      setCancelRingSignal((n) => n + 1);
+      toast.error(
+        `고객 취소 알람: ${payload.customerName || '고객'} (${payload.address || ''}) 건이 취소되어 목록에서 제외되었습니다.`,
+        6000
+      );
+      playCancelChime(isAlertMutedRef.current);
+      showBrowserCancelNotification(payload.customerName || '고객', payload.address || '');
     });
     return () => {
       socket.disconnect();
@@ -1055,43 +1187,54 @@ export default function AdminDashboard() {
 
   const handleDeleteDriver = async (driverId: string) => {
     if (!authToken) return;
-    if (!window.confirm('정말 이 기사님을 삭제하시겠습니까?\n기사님께 배정된 수거 건은 기사 미배정 상태로 변경됩니다.')) return;
+    const ok = await confirmDialog({
+      title: '기사님을 삭제할까요?',
+      description: '기사님께 배정된 수거 건은 수정된 방문 예정일을 유지한 채 기사 미배정 상태로 돌아갑니다.',
+      confirmLabel: '삭제',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await axios.delete(`${import.meta.env.VITE_API_URL}/admin/drivers/${driverId}`, {
         headers: { Authorization: `Bearer ${authToken}` }
       });
-      alert('기사님이 성공적으로 삭제되었습니다.');
+      toast.success('기사님이 삭제되었습니다.');
       if (activeDriverId === driverId) {
         setActiveDriverId(null);
       }
       fetchData();
     } catch (error: any) {
-      alert(error.response?.data?.error || '기사 삭제 중 오류가 발생했습니다.');
+      toast.error(error.response?.data?.error || '기사 삭제 중 오류가 발생했습니다.');
     }
   };
 
 
   const handleDeleteRequest = async (requestId: string) => {
     if (!authToken) return;
-    if (!confirm('이 수거 요청을 정말 강제로 삭제하시겠습니까? 삭제 후 복구할 수 없습니다.')) return;
+    const ok = await confirmDialog({
+      title: '수거 요청을 강제 삭제할까요?',
+      description: '삭제한 요청 데이터는 복구할 수 없습니다.',
+      confirmLabel: '강제 삭제',
+      tone: 'danger',
+    });
+    if (!ok) return;
     
     try {
       await axios.delete(`${import.meta.env.VITE_API_URL}/admin/requests/${requestId}`, {
         headers: { Authorization: `Bearer ${authToken}` }
       });
-      alert('수거 요청이 성공적으로 삭제되었습니다.');
-      fetchData(); // 삭제 후 목록 리프레시
+      toast.success('수거 요청이 삭제되었습니다.');
+      fetchData();
     } catch (error) {
       console.error('삭제 오류:', error);
-      alert('삭제 중 오류가 발생했습니다.');
+      toast.error('삭제 중 오류가 발생했습니다.');
     }
   };
 
   // 공통 기사 배정 함수 (드래그앤드롭 & 모바일 클릭 모두 사용)
   const assignDriver = async (requestId: string, targetDriverId: string | null, dateStr?: string) => {
-    if (!authToken) return alert('로그인이 필요합니다.');
+    if (!authToken) return toast.warn('로그인이 필요합니다.');
 
-    // UI 즉시 업데이트 (Optimistic Update)
     setRequests(prev => prev.map(req => {
       if (req.id === requestId) {
         return { 
@@ -1112,16 +1255,15 @@ export default function AdminDashboard() {
           ...(dateStr ? { confirmedDate: dateStr } : {})
         }, { headers: { Authorization: `Bearer ${authToken}` } });
       } else {
-        // 배정 해제
-        await axios.patch(`${import.meta.env.VITE_API_URL}/requests/${requestId}/assign`, {
-          driverId: null
-        }, { headers: { Authorization: `Bearer ${authToken}` } });
+        await axios.post(`${import.meta.env.VITE_API_URL}/admin/requests/${requestId}/unassign`, {}, {
+          headers: { Authorization: `Bearer ${authToken}` }
+        });
       }
-      fetchData(); // 성공 후 동기화
+      fetchData();
     } catch (error) {
       console.error('배정 실패, 롤백');
-      alert('기사 배정에 실패했습니다.');
-      fetchData(); // 롤백
+      toast.error('기사 배정 변경에 실패했습니다.');
+      fetchData();
     }
   };
 
@@ -1178,10 +1320,11 @@ export default function AdminDashboard() {
       await axios.patch(`${import.meta.env.VITE_API_URL}/admin/requests/${requestId}/date`, {
         confirmedDate: dateStr
       }, { headers: { Authorization: `Bearer ${authToken}` } });
+      toast.success('방문 확정일이 변경되었습니다.');
       fetchData();
     } catch (error) {
       console.error('날짜 변경 실패:', error);
-      alert('방문 확정일 변경에 실패했습니다.');
+      toast.error('방문 확정일 변경에 실패했습니다.');
       fetchData();
     }
   };
@@ -1373,10 +1516,10 @@ export default function AdminDashboard() {
     return matchName || matchPhone || matchAddress || matchRawSms;
   });
 
-  // 수락 대기 중인 요청 (아직 아무 사장님도 수락하지 않은 건)
+  // 수락 대기 중인 요청 (아직 아무 사장님도 수락하지 않은 건, 취소 제외)
   const allPendingRequests = displayRequests.filter(r => r.status === 'PENDING' && !r.partnerId);
-  // 수락 완료 + 기사 미배정 건 (사장님이 수락했지만 기사 미배정)
-  const allAcceptedUnassigned = displayRequests.filter(r => r.partnerId && !r.driverId && r.status !== 'COMPLETED');
+  // 수락 완료 + 기사 미배정 건 (사장님이 수락했지만 기사 미배정, 완료/취소 제외)
+  const allAcceptedUnassigned = displayRequests.filter(r => r.partnerId && !r.driverId && r.status !== 'COMPLETED' && r.status !== 'CANCELLED');
 
   // 문자 자동접수 대기 건수 뱃지 표시용
   const smsWaitingCount = [...allPendingRequests, ...allAcceptedUnassigned].filter(
@@ -1405,16 +1548,21 @@ export default function AdminDashboard() {
     return bySource.filter(req => matchesRegion(req, targetRegion.areas));
   };
 
-  const pendingRequests = getFilteredRequests(allPendingRequests);
-  const unassignedRequests = getFilteredRequests(allAcceptedUnassigned)
-    .sort((a, b) => {
-      const diff = new Date(a.desiredDate || 0).getTime() - new Date(b.desiredDate || 0).getTime();
-      return unassignedSortOrder === 'ASC' ? diff : -diff;
-    });
+  // 변경된 방문 확정일(confirmedDate || desiredDate) 기준으로 신규·미배정 리스트 정렬 일관화
+  const pendingRequests = sortRequestsByEffectiveDate(
+    getFilteredRequests(allPendingRequests),
+    unassignedSortOrder,
+    false
+  );
+  const unassignedRequests = sortRequestsByEffectiveDate(
+    getFilteredRequests(allAcceptedUnassigned),
+    unassignedSortOrder,
+    false
+  );
 
   // 일괄 기사 배정 핸들러
   const handleBulkAssign = async (targetDriverId: string | 'AUTO') => {
-    if (!authToken) return alert('로그인이 필요합니다.');
+    if (!authToken) return toast.warn('로그인이 필요합니다.');
     
     setIsBulkAssigning(true);
     let successCount = 0;
@@ -1444,7 +1592,7 @@ export default function AdminDashboard() {
         await axios.post(`${import.meta.env.VITE_API_URL}/admin/assign-driver`, {
           requestId: reqId,
           driverId: finalDriverId,
-          confirmedDate: req.desiredDate
+          confirmedDate: req.confirmedDate || req.desiredDate
         }, { headers: { Authorization: `Bearer ${authToken}` } });
         successCount++;
       } catch (err) {
@@ -1455,7 +1603,7 @@ export default function AdminDashboard() {
     await Promise.all(updates);
     
     setIsBulkAssigning(false);
-    alert(`${successCount}건 배정 성공` + (failCount > 0 ? `, ${failCount}건 실패 (권역 미스매치 또는 오류)` : ''));
+    toast.success(`${successCount}건 배정 완료` + (failCount > 0 ? ` (${failCount}건 미매칭)` : ''));
     setSelectedUnassignedIds([]);
     setIsBulkAssignModalOpen(false);
     fetchData();
@@ -1542,8 +1690,14 @@ export default function AdminDashboard() {
 
   // 일괄 배정 취소 핸들러
   const handleBatchUnassign = async () => {
-    if (selectedAssignedIds.length === 0) return alert('선택된 수거 요청이 없습니다.');
-    if (!window.confirm(`선택한 ${selectedAssignedIds.length}건의 배정을 일괄 취소하시겠습니까?`)) return;
+    if (selectedAssignedIds.length === 0) return toast.warn('선택된 수거 요청이 없습니다.');
+    const ok = await confirmDialog({
+      title: `${selectedAssignedIds.length}건 배정을 일괄 취소할까요?`,
+      description: '수정하신 방문 예정일과 정보는 그대로 보존되며 미배정 목록으로 돌아갑니다.',
+      confirmLabel: '일괄 배정 취소',
+      tone: 'accent',
+    });
+    if (!ok) return;
     if (isBatchUnassigning) return;
     setIsBatchUnassigning(true);
     try {
@@ -1552,12 +1706,12 @@ export default function AdminDashboard() {
       }, {
         headers: { Authorization: `Bearer ${authToken}` }
       });
-      alert(`${selectedAssignedIds.length}건의 배정이 한 번에 취소되었습니다.`);
+      toast.success(`${selectedAssignedIds.length}건의 배정이 취소되었습니다.`);
       setSelectedAssignedIds([]);
       fetchData();
     } catch (error: any) {
       const msg = error?.response?.data?.error || '일괄 배정 취소에 실패했습니다.';
-      alert(msg);
+      toast.error(msg);
       fetchData();
     } finally {
       setIsBatchUnassigning(false);
@@ -1691,8 +1845,8 @@ export default function AdminDashboard() {
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
     const bodyParam = isIOS ? `&body=${encodeURIComponent(message)}` : `?body=${encodeURIComponent(message)}`;
     const smsLink = `sms:${phone}${bodyParam}`;
-    
-    window.location.href = smsLink;
+
+    window.location.assign(smsLink);
   };
 
 
@@ -1730,13 +1884,23 @@ export default function AdminDashboard() {
                 🏢 사장 모드
               </button>
             </div>
-            {/* 우측 상단 로그아웃 버튼 추가 */}
+            {/* 고객 취소 알림 벨 (#074) */}
+            <LucianCancelBell
+              notifications={cancelAlerts}
+              unreadCount={unreadCancelCount}
+              ringSignal={cancelRingSignal}
+              isMuted={isAlertMuted}
+              onToggleMute={() => setIsAlertMuted((v) => !v)}
+              onMarkRead={handleMarkCancelRead}
+              onMarkAllRead={handleMarkAllCancelRead}
+            />
+            {/* 우측 상단 로그아웃 버튼 */}
             <button 
               onClick={() => {
                 localStorage.clear();
                 window.location.href = '/staff-login';
               }}
-              className="flex items-center justify-center px-4 py-2 text-sm text-red-500 bg-red-50 font-bold rounded-xl hover:bg-red-100 border border-red-100 transition-all shrink-0 ml-1"
+              className="flex items-center justify-center px-4 py-2 text-sm text-rose-600 bg-rose-50 font-bold rounded-xl hover:bg-rose-100 border border-rose-100 transition-all shrink-0 ml-1"
               title="로그아웃"
             >
               로그아웃
@@ -1745,31 +1909,36 @@ export default function AdminDashboard() {
         </div>
 
         {/* 공통 수거내역 검색 */}
-        <div className="mb-6">
+        <div className="mb-4">
           <input
             type="text"
             placeholder="고객명, 전화번호, 주소로 수거 내역 글로벌 검색..."
             value={requestSearchTerm}
             onChange={(e) => setRequestSearchTerm(e.target.value)}
-            className="w-full px-5 py-4 glass-input border border-white/80 rounded-2xl shadow-sm text-gray-800 text-lg placeholder-gray-400 font-medium"
+            className="w-full px-5 py-3.5 glass-input border border-slate-200/80 rounded-2xl shadow-xs text-slate-900 text-base placeholder-slate-400 font-medium"
           />
         </div>
 
-        {/* 탭 전환 */}
-        <div className="flex glass-tabbar rounded-2xl p-1 mb-6">
-          <button onClick={() => setActiveView('calendar')} className={`flex-1 py-3 rounded-xl text-sm font-bold transition-all ${activeView === 'calendar' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>📅 캘린더</button>
-          <button onClick={() => setActiveView('dispatch')} className={`flex-1 py-3 rounded-xl text-sm font-bold transition-all ${activeView === 'dispatch' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>📋 배차</button>
-          <button onClick={() => setActiveView('mapDispatch')} className={`flex-1 py-3 rounded-xl text-sm font-bold transition-all ${activeView === 'mapDispatch' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>🗺️ 지도</button>
-          <button onClick={() => setActiveView('stats')} className={`flex-1 py-3 rounded-xl text-sm font-bold transition-all ${activeView === 'stats' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>📊 정산</button>
-          <button onClick={() => { setActiveView('board'); fetchBoardPosts(); }} className={`flex-1 py-3 rounded-xl text-sm font-bold transition-all relative ${activeView === 'board' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>
-            📋 게시판
-            {unreadInquiryCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center animate-pulse">
-                {unreadInquiryCount > 9 ? '9+' : unreadInquiryCount}
-              </span>
-            )}
-          </button>
-          <button onClick={() => setActiveView('settings')} className={`flex-1 py-3 rounded-xl text-sm font-bold transition-all ${activeView === 'settings' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>⚙️ 설정</button>
+        {/* 탭 전환 (Lucian #039 슬라이딩 알약 탭) */}
+        <div className="mb-6 flex justify-start">
+          <LucianSlidingTabs
+            variant="pill"
+            ariaLabel="관리자 대시보드 메뉴"
+            value={activeView}
+            onChange={(nextTab) => {
+              setActiveView(nextTab);
+              if (nextTab === 'board') fetchBoardPosts();
+            }}
+            className="w-full sm:w-auto"
+            items={[
+              { id: 'calendar', label: '캘린더' },
+              { id: 'dispatch', label: '배차', count: allPendingRequests.length + allAcceptedUnassigned.length },
+              { id: 'mapDispatch', label: '지도 배차' },
+              { id: 'stats', label: '정산' },
+              { id: 'board', label: '게시판', count: unreadInquiryCount > 0 ? unreadInquiryCount : undefined },
+              { id: 'settings', label: '설정' },
+            ]}
+          />
         </div>
 
         {/* 환경 설정 뷰 (3분할 카테고리 탭 & 좌우 대칭 2열 그리드로 모듈화) */}
@@ -2498,50 +2667,17 @@ export default function AdminDashboard() {
               </div>
             )}
 
-            {/* 게시판 공통 페이지네이션 (2페이지 이상일 때 이전/다음 및 페이지 번호 이동 지원) */}
+            {/* 게시판 공통 페이지네이션 (#449) */}
             {!selectedInquiry && boardTotalPages > 1 && (
-              <div className="flex items-center justify-center gap-2 pt-4 pb-2">
-                <button
-                  onClick={() => {
-                    const prev = Math.max(1, boardPage - 1);
-                    setBoardPage(prev);
-                    fetchBoardPosts(boardTab, prev);
+              <div className="flex justify-center pt-4 pb-2">
+                <LucianPagination
+                  currentPage={boardPage}
+                  totalPages={boardTotalPages}
+                  onPageChange={(nextPage) => {
+                    setBoardPage(nextPage);
+                    fetchBoardPosts(boardTab, nextPage);
                   }}
-                  disabled={boardPage <= 1 || boardLoading}
-                  className="px-4 py-2 rounded-xl text-sm font-bold bg-white border border-gray-200 text-gray-600 disabled:opacity-30 hover:bg-gray-50 transition-colors"
-                >
-                  ← 이전
-                </button>
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: boardTotalPages }, (_, i) => i + 1).map((pageNum) => (
-                    <button
-                      key={pageNum}
-                      onClick={() => {
-                        setBoardPage(pageNum);
-                        fetchBoardPosts(boardTab, pageNum);
-                      }}
-                      disabled={boardLoading}
-                      className={`w-9 h-9 rounded-xl text-sm font-bold transition-colors ${
-                        boardPage === pageNum
-                          ? 'bg-blue-600 text-white shadow-sm'
-                          : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
-                      }`}
-                    >
-                      {pageNum}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  onClick={() => {
-                    const next = Math.min(boardTotalPages, boardPage + 1);
-                    setBoardPage(next);
-                    fetchBoardPosts(boardTab, next);
-                  }}
-                  disabled={boardPage >= boardTotalPages || boardLoading}
-                  className="px-4 py-2 rounded-xl text-sm font-bold bg-white border border-gray-200 text-gray-600 disabled:opacity-30 hover:bg-gray-50 transition-colors"
-                >
-                  다음 →
-                </button>
+                />
               </div>
             )}
           </div>
@@ -2585,20 +2721,19 @@ export default function AdminDashboard() {
         {/* 배차 관리 뷰 */}
         {activeView === 'dispatch' && <div className="flex flex-col gap-4">
           
-          {/* 모바일 탭 */}
-          <div className="flex xl:hidden bg-gray-100 rounded-2xl p-1 mb-2">
-            <button 
-              onClick={() => setDispatchTab('requests')} 
-              className={`flex-1 py-3 rounded-xl text-sm font-bold transition-all ${dispatchTab === 'requests' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}
-            >
-              📥 신규/미배정 ({pendingRequests.length + unassignedRequests.length})
-            </button>
-            <button 
-              onClick={() => setDispatchTab('drivers')} 
-              className={`flex-1 py-3 rounded-xl text-sm font-bold transition-all ${dispatchTab === 'drivers' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}
-            >
-              🚚 기사 배차
-            </button>
+          {/* 모바일 탭 (#416 세그먼트) */}
+          <div className="xl:hidden mb-2">
+            <LucianSlidingTabs
+              variant="segmented"
+              ariaLabel="배차 모바일 탭"
+              value={dispatchTab}
+              onChange={setDispatchTab}
+              className="w-full"
+              items={[
+                { id: 'requests', label: '신규/미배정', count: pendingRequests.length + unassignedRequests.length },
+                { id: 'drivers', label: '기사 배차' },
+              ]}
+            />
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
@@ -2697,6 +2832,12 @@ export default function AdminDashboard() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
+                      onClick={() => setUnassignedSortOrder(prev => prev === 'ASC' ? 'DESC' : 'ASC')}
+                      className="text-xs font-bold text-slate-600 bg-white border border-slate-200 px-3 py-2 rounded-xl shadow-xs hover:bg-slate-50 transition-colors flex items-center gap-1"
+                    >
+                      📅 날짜순 {unassignedSortOrder === 'ASC' ? '▲' : '▼'}
+                    </button>
+                    <button
                       onClick={handleToggleAllPending}
                       className="bg-gray-100 p-2.5 rounded-xl hover:bg-gray-200 transition-colors flex items-center justify-center"
                       title="전체 선택"
@@ -2779,14 +2920,12 @@ export default function AdminDashboard() {
                           </div>
                           
                           <div className="mt-3 pt-3 border-t border-gray-100 flex justify-end gap-2">
-                            {!req.customerId && (
-                              <button
-                                onClick={(e) => { e.stopPropagation(); openEditRequestModal(req); }}
-                                className="px-3 py-2 text-xs font-bold rounded-xl text-blue-600 bg-blue-50 hover:bg-blue-100 transition-colors justify-center flex items-center gap-1 border border-blue-100 whitespace-nowrap flex-1 sm:flex-none"
-                              >
-                                ✏️ 정보 수정
-                              </button>
-                            )}
+                            <button
+                              onClick={(e) => { e.stopPropagation(); openEditRequestModal(req); }}
+                              className="px-3 py-2 text-xs font-bold rounded-xl text-blue-600 bg-blue-50 hover:bg-blue-100 transition-colors justify-center flex items-center gap-1 border border-blue-100 whitespace-nowrap flex-1 sm:flex-none"
+                            >
+                              ✏️ 정보 수정
+                            </button>
                             <button
                               onClick={(e) => { e.stopPropagation(); handleDeleteRequest(req.id); }}
                               className="px-3 py-2 text-xs font-bold rounded-xl text-red-600 bg-red-50 hover:bg-red-100 transition-colors justify-center flex items-center gap-1 border border-red-100 whitespace-nowrap flex-1 sm:flex-none"
@@ -2927,14 +3066,12 @@ export default function AdminDashboard() {
                         </div>
                         
                         <div className="mt-3 pt-3 border-t border-gray-100 flex justify-end gap-2">
-                          {!req.customerId && (
-                            <button
-                              onClick={(e) => { e.stopPropagation(); openEditRequestModal(req); }}
-                              className="px-3 py-2 text-xs font-bold rounded-xl text-blue-600 bg-blue-50 hover:bg-blue-100 transition-colors justify-center flex items-center gap-1 border border-blue-100 whitespace-nowrap flex-1 sm:flex-none"
-                            >
-                              ✏️ 정보 수정
-                            </button>
-                          )}
+                          <button
+                            onClick={(e) => { e.stopPropagation(); openEditRequestModal(req); }}
+                            className="px-3 py-2 text-xs font-bold rounded-xl text-blue-600 bg-blue-50 hover:bg-blue-100 transition-colors justify-center flex items-center gap-1 border border-blue-100 whitespace-nowrap flex-1 sm:flex-none"
+                          >
+                            ✏️ 정보 수정
+                          </button>
                           <button
                             onClick={(e) => { e.stopPropagation(); handleDeleteRequest(req.id); }}
                             className="px-3 py-2 text-xs font-bold rounded-xl text-red-600 bg-red-50 hover:bg-red-100 transition-colors justify-center flex items-center gap-1 border border-red-100 whitespace-nowrap flex-1 sm:flex-none"
@@ -2956,6 +3093,19 @@ export default function AdminDashboard() {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+            {loading && pendingRequests.length === 0 && unassignedRequests.length === 0 && (
+              <div className="mt-4">
+                <LucianSkeletonCard count={3} />
+              </div>
+            )}
+            {!loading && pendingRequests.length === 0 && unassignedRequests.length === 0 && (
+              <div className="mt-4">
+                <LucianEmptyState
+                  title="대기 중인 수거 요청이 없습니다"
+                  description="신규 수거가 접수되거나 검색·필터 조건을 바꾸면 이곳에 표시됩니다."
+                />
               </div>
             )}
           </div>
@@ -2997,10 +3147,10 @@ export default function AdminDashboard() {
                 return timeA - timeB;
               }).map((req, index) => ({ ...req, displayId: index + 1 }));
 
-              // 화면 표시를 위해 배차 순서(orderIndex)로 재정렬
-              const allDriverRequests = [...driverRequestsWithId].sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+              {/* 화면 표시를 위해 배차 순서(orderIndex) 우선, 동률 시 변경된 방문 예정일 순 정렬 */}
+              const allDriverRequests = sortRequestsByEffectiveDate(driverRequestsWithId, 'ASC', true);
 
-              const driverRequests = allDriverRequests.filter(r => r.status !== 'COMPLETED');
+              const driverRequests = allDriverRequests.filter(r => r.status !== 'COMPLETED' && r.status !== 'CANCELLED');
               const completedRequests = allDriverRequests.filter(r => 
                 r.status === 'COMPLETED' && 
                 (completedFilterDate === '' || (r.completedDate && new Date(r.completedDate).toLocaleDateString('en-CA') === completedFilterDate))
@@ -3246,27 +3396,32 @@ export default function AdminDashboard() {
                                         </div>
                                         
                                         <div className="flex items-center gap-2 pt-3 sm:pt-0 border-t border-gray-100 sm:border-0 w-full sm:w-auto">
-                                          {!req.customerId && (
-                                            <button
-                                              onClick={(e) => { e.stopPropagation(); openEditRequestModal(req); }}
-                                              className="px-3 py-2 sm:py-1.5 text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1 whitespace-nowrap text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-100 shadow-sm flex-1 sm:flex-none"
-                                            >
-                                              ✏️ 수정
-                                            </button>
-                                          )}
+                                          <button
+                                            onClick={(e) => { e.stopPropagation(); openEditRequestModal(req); }}
+                                            className="px-3 py-2 sm:py-1.5 text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1 whitespace-nowrap text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-100 shadow-sm flex-1 sm:flex-none"
+                                          >
+                                            ✏️ 수정
+                                          </button>
                                           <button
                                             disabled={unassigningReqId === req.id}
                                             onClick={async (e) => {
                                               e.stopPropagation();
-                                              if(!confirm('해당 수거 건의 배정을 취소하시겠습니까?')) return;
+                                              const ok = await confirmDialog({
+                                                title: '기사 배정을 취소할까요?',
+                                                description: '수정하신 방문 예정일과 정보는 그대로 저장되며 미배정 대기 목록으로 이동합니다.',
+                                                confirmLabel: '배정 취소',
+                                                tone: 'accent',
+                                              });
+                                              if (!ok) return;
                                               setUnassigningReqId(req.id);
                                               try {
                                                 await axios.post(`${import.meta.env.VITE_API_URL}/admin/requests/${req.id}/unassign`, {}, {
                                                   headers: { Authorization: `Bearer ${authToken}` }
                                                 });
+                                                toast.success('기사 배정이 취소되었습니다.');
                                                 fetchData();
                                               } catch (error) {
-                                                alert('배정 취소에 실패했습니다.');
+                                                toast.error('배정 취소에 실패했습니다.');
                                               } finally {
                                                 setUnassigningReqId(null);
                                               }
@@ -3724,6 +3879,11 @@ export default function AdminDashboard() {
             </div>
             
             <form onSubmit={handleEditRequestSubmit} className="p-6 overflow-y-auto space-y-5">
+              {editRequestForm.isAppCustomer && (
+                <div className="rounded-xl bg-blue-50 border border-blue-100 px-3.5 py-2.5 text-xs font-semibold text-blue-700">
+                  앱·카카오 로그인으로 접수된 고객 신청건입니다. 수정한 내용은 고객 현황 화면에도 반영됩니다.
+                </div>
+              )}
               {editRequestForm.rawSmsText && (
                 <RawSmsPreviewBox rawSmsText={editRequestForm.rawSmsText} address={editRequestForm.address} compact />
               )}
@@ -3752,7 +3912,7 @@ export default function AdminDashboard() {
                   <input type="text" value={editRequestForm.estimatedVolume} onChange={e => setEditRequestForm({...editRequestForm, estimatedVolume: e.target.value})} placeholder="예: 헌옷 3봉지, 후라이팬 등" className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 text-sm outline-none" />
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">고객 수거 희망일</label>
+                  <label className="block text-sm font-bold text-gray-700 mb-1">방문 예정일 / 고객 수거 희망일</label>
                   <input type="date" value={editRequestForm.desiredDate} onChange={e => setEditRequestForm({...editRequestForm, desiredDate: e.target.value})} className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 text-sm outline-none" />
                 </div>
               </div>
@@ -3840,7 +4000,11 @@ export default function AdminDashboard() {
             </h3>
             <div className="flex-1 rounded-2xl overflow-hidden border border-gray-200 relative">
               <DriverMap 
-                requests={requests.filter(r => r.driverId === mapPreviewDriverId && r.status !== 'COMPLETED').sort((a,b) => (a.orderIndex||0) - (b.orderIndex||0))}
+                requests={sortRequestsByEffectiveDate(
+                  requests.filter(r => r.driverId === mapPreviewDriverId && r.status !== 'COMPLETED' && r.status !== 'CANCELLED'),
+                  'ASC',
+                  true
+                )}
                 onSaveRouteOrder={(orderedIds) => handleSaveMapRouteOrder(mapPreviewDriverId, orderedIds)}
               />
             </div>

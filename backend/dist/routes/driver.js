@@ -148,7 +148,7 @@ router.get('/requests', authMiddleware_1.authenticate, (0, authMiddleware_1.requ
         // 따라서 미완료(수거 대기) 건은 개수 제한 없이 100% 전량 조회하고, 완료 건만 당일 또는 최신 완료순으로 별도 조회함.
         const [pendingRawRequests, completedRawRequests, totalCount] = yield Promise.all([
             prisma_1.prisma.request.findMany({
-                where: Object.assign(Object.assign({}, baseDriverWhere), { status: { not: 'COMPLETED' } }),
+                where: Object.assign(Object.assign({}, baseDriverWhere), { status: { notIn: ['COMPLETED', 'CANCELLED'] } }),
                 orderBy: [
                     { orderIndex: 'asc' },
                     { createdAt: 'asc' }
@@ -200,7 +200,7 @@ router.get('/requests/calendar', authMiddleware_1.authenticate, (0, authMiddlewa
         const endDate = new Date(year, month, 3);
         const lightSelect = Object.assign(Object.assign({}, prisma_1.REQUEST_LIGHT_SELECT), { collectionItems: { select: prisma_1.COLLECTION_ITEM_LIGHT_SELECT } });
         const rawRequests = yield prisma_1.prisma.request.findMany({
-            where: Object.assign(Object.assign({ driverId: driverProfile.id }, demoExcludeFilter), { OR: [
+            where: Object.assign(Object.assign({ driverId: driverProfile.id, status: { not: 'CANCELLED' } }, demoExcludeFilter), { OR: [
                     { desiredDate: { gte: startDate, lt: endDate } },
                     { confirmedDate: { gte: startDate, lt: endDate } },
                     { completedDate: { gte: startDate, lt: endDate } }

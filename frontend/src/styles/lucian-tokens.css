@@ -1,0 +1,101 @@
+/* Lucian UX/UI Prompt theme tokens · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/
+   All-Clear(올클) 단일 브랜드 팔레트로 매핑된 --ux-* 토큰 시스템 */
+:root {
+  color-scheme: light;
+  --ux-page: #F7F8FC;
+  --ux-surface: #FFFFFF;
+  --ux-surface-2: #F1F5F9;
+  --ux-surface-3: #E2E8F0;
+  --ux-ink: #0F172A;
+  --ux-ink-2: #475569;
+  --ux-ink-3: #64748B;
+  --ux-line: rgba(15, 23, 42, 0.08);
+  --ux-line-2: rgba(15, 23, 42, 0.16);
+  --ux-accent: #2563EB;
+  --ux-accent-2: #0284C7;
+  --ux-accent-soft: rgba(37, 99, 235, 0.11);
+  --ux-accent-ink: #FFFFFF;
+  --ux-mint: #0F9F76;
+  --ux-warn: #D97706;
+  --ux-danger: #E11D48;
+  --ux-glass: rgba(255, 255, 255, 0.72);
+  --ux-glass-line: rgba(255, 255, 255, 0.9);
+  --ux-shadow: rgba(15, 23, 42, 0.08);
+  --ux-shadow-strong: rgba(15, 23, 42, 0.18);
+  --ux-grad: linear-gradient(120deg, #1E40AF, #2563EB 55%, #0284C7);
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ux-page: #0B1120;
+  --ux-surface: #111827;
+  --ux-surface-2: #1E293B;
+  --ux-surface-3: #334155;
+  --ux-ink: #F8FAFC;
+  --ux-ink-2: rgba(248, 250, 252, 0.76);
+  --ux-ink-3: rgba(248, 250, 252, 0.52);
+  --ux-line: rgba(255, 255, 255, 0.09);
+  --ux-line-2: rgba(255, 255, 255, 0.18);
+  --ux-accent: #60A5FA;
+  --ux-accent-2: #38BDF8;
+  --ux-accent-soft: rgba(96, 165, 250, 0.16);
+  --ux-accent-ink: #0B1120;
+  --ux-mint: #34D399;
+  --ux-warn: #FBBF24;
+  --ux-danger: #FB7185;
+  --ux-glass: rgba(17, 24, 39, 0.72);
+  --ux-glass-line: rgba(255, 255, 255, 0.16);
+  --ux-shadow: rgba(0, 0, 0, 0.45);
+  --ux-shadow-strong: rgba(0, 0, 0, 0.72);
+  --ux-grad: linear-gradient(120deg, #3B82F6, #0EA5E9 55%, #10B981);
+}
+
+/* 요소 공통 베이스 — @layer base 안에 두어 Tailwind @layer utilities(text-white, text-xs 등)가 우선하도록 유지합니다 */
+@layer base {
+  .ux, .ux *, .ux *::before, .ux *::after {
+    box-sizing: border-box;
+  }
+
+  .ux {
+    font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    color: var(--ux-ink);
+    -webkit-font-smoothing: antialiased;
+    letter-spacing: -0.01em;
+    -webkit-tap-highlight-color: transparent;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  :where(.ux) :is(button, input, textarea, select) {
+    font: inherit;
+    color: inherit;
+  }
+
+  :where(.ux) button {
+    cursor: pointer;
+  }
+
+  .ux :focus-visible {
+    outline: 2px solid var(--ux-accent);
+    outline-offset: 2px;
+  }
+
+  .ux [hidden] {
+    display: none !important;
+  }
+
+  .ux-num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ux, .ux *, .ux *::before, .ux *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,12 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
-import { Loader2 } from 'lucide-react';
+import { ChevronLeft, MapPin, Search } from 'lucide-react';
 import { loadPostcodeConstructor } from '../utils/postcode';
+import {
+  LucianActionButton,
+  LucianFloatingField,
+  LucianSmartHeader,
+  LucianSwitch,
+  useLucianToast,
+} from '../components/lucian';
 
 export default function RequestForm() {
   const navigate = useNavigate();
   const location = useLocation();
+  const toast = useLucianToast();
   const editMode = location.state?.editMode || false;
   const requestData = location.state?.requestData || null;
   const [userName, setUserName] = useState('');
@@ -64,20 +72,19 @@ export default function RequestForm() {
       new Postcode({
         oncomplete: function(data: any) {
           if (!data.address.startsWith('경기')) {
-            alert('현재 수거 가능 지역은 경기도 수원, 화성(만세구 제외), 용인, 오산, 성남, 광주입니다.');
+            toast.warn('현재 수거 가능 지역은 경기도 수원, 화성(만세구 제외), 용인, 오산, 성남, 광주입니다.');
             return;
           }
           // 왜 만세구를 체크하는가: 화성시 중 만세구 권역은 수거 제외 구역이므로 주소 선택 단계에서 사전 안내합니다.
           if (data.address.includes('만세구') || (data.sigungu && data.sigungu.includes('만세구'))) {
-            alert('죄송합니다. 화성시 만세구 지역은 현재 수거 제외 구역입니다.\n(수거 가능 지역: 수원, 화성(만세구 제외), 용인, 오산, 성남, 광주)');
+            toast.warn('죄송합니다. 화성시 만세구 지역은 현재 수거 제외 구역입니다.');
             return;
           }
           setAddress(data.address);
           setZipCode(data.zonecode);
           
-          // 백엔드 권역 매칭을 위한 상세 행정구역 데이터
           let provinceName = data.sido;
-          if (provinceName === '경기') provinceName = '경기도'; // DB 포맷 통일
+          if (provinceName === '경기') provinceName = '경기도';
           
           setRegionInfo({
             province: provinceName,
@@ -88,13 +95,13 @@ export default function RequestForm() {
       }).open();
     } catch (error) {
       console.error('주소 검색 호출 실패:', error);
-      alert('주소 검색 서비스를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');
+      toast.error('주소 검색 서비스를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLoading) return; // 중복 제출 방지
+    if (isLoading) return;
     setIsLoading(true);
 
     try {
@@ -121,188 +128,155 @@ export default function RequestForm() {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         });
       }
-      alert(response.data.message || (editMode ? '수거 신청이 수정되었습니다!' : '수거 신청이 완료되었습니다!'));
-      window.location.href = '/status';
+      toast.success(response.data.message || (editMode ? '수거 신청이 수정되었습니다.' : '수거 신청이 완료되었습니다.'));
+      navigate('/status');
     } catch (error) {
       console.error(error);
-      alert(editMode ? '수정 중 오류가 발생했습니다. 다시 시도해주세요.' : '신청 중 오류가 발생했습니다. 다시 시도해주세요.');
+      toast.error(editMode ? '수정 중 오류가 발생했습니다. 다시 시도해주세요.' : '신청 중 오류가 발생했습니다. 다시 시도해주세요.');
       setIsLoading(false);
     }
   };
 
   return (
-    <>
-      {/* 로딩 오버레이 (Glassmorphism & Spinner) */}
-      {isLoading && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 backdrop-blur-sm transition-opacity">
-          <div className="flex flex-col items-center p-8 bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/50 animate-in fade-in zoom-in duration-300">
-            <Loader2 className="w-14 h-14 text-blue-600 animate-spin mb-5" />
-            <h3 className="text-xl font-bold text-gray-900 mb-2">수거 접수 중...</h3>
-            <p className="text-sm text-gray-500 text-center leading-relaxed">
-              고객님의 정보를 안전하게 저장하고<br/>최적의 수거 기사님을 찾고 있습니다.
-            </p>
-          </div>
-        </div>
-      )}
-
-      <div className="min-h-screen app-bg p-4 pb-20">
-        <div className="max-w-md mx-auto bg-white rounded-2xl shadow-sm p-6 space-y-8">
-        <div>
+    <div className="ux min-h-screen app-bg pb-20">
+      <LucianSmartHeader>
+        <div className="max-w-xl mx-auto px-4 h-14 flex items-center justify-between">
           <button
+            type="button"
             onClick={() => navigate('/status')}
-            className="flex items-center text-sm text-gray-500 hover:text-gray-700 transition-colors mb-3"
+            className="inline-flex items-center gap-1 text-sm font-bold text-slate-600 hover:text-slate-900"
           >
-            <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7"></path></svg>
-            대시보드로 돌아가기
+            <ChevronLeft size={18} />
+            돌아가기
           </button>
-          <h2 className="text-2xl font-bold text-gray-900">헌옷 수거 신청</h2>
-          <p className="text-sm text-gray-500 mt-1">방문하실 주소와 희망 일정을 입력해주세요.</p>
+          <span className="text-sm font-extrabold text-slate-900">
+            {editMode ? '수거 신청 수정' : '헌옷 수거 신청'}
+          </span>
+          <span className="w-14" aria-hidden="true" />
         </div>
+      </LucianSmartHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* 신청인 정보 */}
-          <div className="space-y-3">
-            <label className="block text-sm font-medium text-gray-700">이름</label>
-            <input
+      <div className="max-w-lg mx-auto px-4 pt-6">
+        <div className="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-6 sm:p-8 space-y-6">
+          <div>
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+              {editMode ? '수거 신청 정보 수정' : '간편 헌옷 수거 신청'}
+            </h1>
+            <p className="text-sm text-slate-500 mt-1">방문하실 주소와 희망 일정을 입력해 주세요.</p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <LucianFloatingField
+              label="이름"
               type="text"
               value={userName}
               onChange={(e) => setUserName(e.target.value)}
-              placeholder="홍길동"
-              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
               required
             />
-          </div>
-          <div className="space-y-3">
-            <label className="block text-sm font-medium text-gray-700">연락처</label>
-            <input
+
+            <LucianFloatingField
+              label="연락처 (010-0000-0000)"
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="010-0000-0000"
-              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
               required
             />
-          </div>
 
-          {/* 주소 입력부 */}
-          <div className="space-y-3">
-            <label className="block text-sm font-medium text-gray-700">방문 주소</label>
-            <p className="text-xs font-bold text-blue-600 bg-blue-50/80 px-3 py-2 rounded-lg border border-blue-100">
-              📍 수거 가능 지역: 수원 · 화성(만세구 제외) · 용인 · 오산 · 성남 · 광주
-            </p>
-            <div className="flex space-x-2">
+            <div className="space-y-3 pt-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-blue-700 bg-blue-50 px-3 py-2.5 rounded-xl border border-blue-100">
+                <MapPin size={14} className="shrink-0" />
+                <span>수거 가능 지역: 수원 · 화성(만세구 제외) · 용인 · 오산 · 성남 · 광주</span>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={zipCode}
+                  placeholder="우편번호"
+                  className="w-1/3 px-4 py-3.5 bg-slate-100 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 ux-num focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddressSearch}
+                  className="w-2/3 px-4 py-3.5 text-sm font-bold text-white bg-slate-900 rounded-xl hover:bg-slate-800 inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Search size={15} />
+                  주소 찾기
+                </button>
+              </div>
               <input
                 type="text"
                 readOnly
-                value={zipCode}
-                placeholder="우편번호"
-                className="w-1/3 px-4 py-3 bg-gray-100 border border-gray-200 rounded-xl focus:outline-none"
+                value={address}
+                placeholder="기본 주소"
+                className="w-full px-4 py-3.5 bg-slate-100 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none"
               />
-              <button
-                type="button"
-                onClick={handleAddressSearch}
-                className="w-2/3 px-4 py-3 text-sm font-medium text-white bg-blue-600 rounded-xl hover:bg-blue-700"
-              >
-                주소 찾기
-              </button>
+              <LucianFloatingField
+                label="상세 주소 (동·호수 등)"
+                type="text"
+                value={detailAddress}
+                onChange={(e) => setDetailAddress(e.target.value)}
+                required
+              />
             </div>
-            <input
-              type="text"
-              readOnly
-              value={address}
-              placeholder="기본 주소"
-              className="w-full px-4 py-3 bg-gray-100 border border-gray-200 rounded-xl focus:outline-none"
-            />
-            <input
-              type="text"
-              value={detailAddress}
-              onChange={(e) => setDetailAddress(e.target.value)}
-              placeholder="상세 주소를 입력해주세요"
-              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              required
-            />
-          </div>
 
-          {/* 예상 물품량 */}
-          <div className="space-y-3">
-            <label className="block text-sm font-medium text-gray-700">대략적인 옷 + 가방 + 신발 합산 무게 (kg)</label>
-            <input
-              type="number"
-              value={estimatedWeight}
-              onChange={(e) => setEstimatedWeight(e.target.value)}
-              placeholder="예: 20 (숫자만 입력)"
-              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              required
-            />
-            {estimatedWeight !== '' && Number(estimatedWeight) < 20 ? (
-              <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm font-bold flex items-start gap-2 animate-in fade-in zoom-in duration-300">
-                <span className="text-lg leading-none">🚫</span>
-                <div className="space-y-1 text-xs sm:text-sm">
-                  <p>헌옷 + 가방 + 신발 합산 20kg 이상 시 수거 가능합니다.</p>
-                  <p className="font-medium text-red-500">※ 책·후라이팬은 20kg 합산에 포함되지 않으며, 겨울부츠는 수거 불가입니다.</p>
-                </div>
-              </div>
-            ) : (
-              <div className="bg-blue-50 border border-blue-100 text-blue-700 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold space-y-1">
-                <p className="flex items-center gap-1.5"><span>ℹ️</span> 최소 수거 기준: 헌옷 + 가방 + 신발 합산 20kg 이상</p>
-                <p className="font-medium text-blue-600 pl-5">• 책, 후라이팬·냄비류는 별도 품목으로 20kg 합산에 들어가지 않습니다.</p>
-                <p className="font-medium text-rose-600 pl-5">• ⚠️ 겨울부츠는 수거 불가 품목입니다.</p>
-              </div>
-            )}
-            <label className="block text-sm font-medium text-gray-700 mt-2">상세 품목 메모 (선택)</label>
-            <textarea
-              value={estimatedVolume}
-              onChange={(e) => setEstimatedVolume(e.target.value)}
-              placeholder="예: 옷·신발·가방 20kg 외 헌책 1박스, 후라이팬 2개 별도 추가 등"
-              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none h-20 resize-none"
-            ></textarea>
-          </div>
-
-          {/* 희망 날짜 */}
-          <div className="space-y-3">
-            <label className="block text-sm font-medium text-gray-700">수거 희망일</label>
-            <input
-              type="date"
-              value={desiredDate}
-              onChange={(e) => setDesiredDate(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              required
-            />
-            <label className="flex items-start gap-3 p-3 mt-2 bg-gray-50 border border-gray-200 rounded-xl cursor-pointer hover:bg-gray-100 transition-colors">
-              <input
-                type="checkbox"
-                checked={isMustPickupDate}
-                onChange={(e) => setIsMustPickupDate(e.target.checked)}
-                className="w-5 h-5 mt-0.5 text-blue-600 rounded focus:ring-blue-500 cursor-pointer"
+            <div className="space-y-3 pt-1">
+              <LucianFloatingField
+                label="예상 무게 (옷·가방·신발 합산 kg)"
+                type="number"
+                value={estimatedWeight}
+                onChange={(e) => setEstimatedWeight(e.target.value)}
+                error={estimatedWeight !== '' && Number(estimatedWeight) < 20 ? '헌옷 + 가방 + 신발 합산 20kg 이상부터 수거 가능합니다.' : undefined}
+                valid={estimatedWeight !== '' && Number(estimatedWeight) >= 20}
+                required
               />
-              <div className="text-sm">
-                <span className="font-bold text-gray-800 block mb-1">이삿날 등 무조건 해당 일자에 수거가 필요합니다.</span>
-                <span className="text-gray-500">기본적으로 기사님 동선에 따라 일정이 조율되나, 부득이한 경우 체크해 주세요.</span>
+              <div className="bg-slate-50 border border-slate-200/80 text-slate-700 px-4 py-3 rounded-xl text-xs font-medium space-y-1 leading-relaxed">
+                <p className="font-bold text-slate-800">최소 수거 기준: 헌옷 + 가방 + 신발 합산 20kg 이상</p>
+                <p>• 책·후라이팬·냄비류는 별도 품목으로 20kg 합산에서 제외됩니다.</p>
+                <p className="text-rose-600 font-semibold">• 겨울부츠는 수거 불가 품목입니다.</p>
               </div>
-            </label>
-            {isMustPickupDate && (
-              <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-xl text-sm font-medium mt-2 animate-in fade-in zoom-in duration-300">
-                🚨 <b>필수 수거</b>를 선택하신 경우, 기사님 배차 및 원활한 일정 조율을 위해 <b>접수 후 반드시 카카오톡 채널이나 앱 내 메시지</b>로 사장님께 문의를 남겨주시기 바랍니다.
-              </div>
-            )}
-          </div>
+              <textarea
+                value={estimatedVolume}
+                onChange={(e) => setEstimatedVolume(e.target.value)}
+                placeholder="상세 품목 메모 (예: 옷·신발·가방 20kg 외 헌책 1박스, 후라이팬 2개)"
+                className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none h-20 resize-none text-sm"
+              />
+            </div>
 
-          {/* 제출 버튼 */}
-          <button
-            type="submit"
-            disabled={isLoading || (estimatedWeight !== '' && Number(estimatedWeight) < 20)}
-            className={`w-full flex justify-center items-center gap-2 py-4 text-lg font-bold text-white rounded-xl shadow-lg transition-all ${
-              isLoading || (estimatedWeight !== '' && Number(estimatedWeight) < 20)
-                ? 'bg-gray-400 cursor-not-allowed opacity-70' 
-                : 'bg-blue-600 hover:bg-blue-700 active:scale-95'
-            }`}
-          >
-            {isLoading && <Loader2 className="w-5 h-5 animate-spin" />}
-            {isLoading ? '신청 처리 중...' : (editMode ? '신청 수정하기' : '신청 완료하기')}
-          </button>
-        </form>
+            <div className="space-y-3 pt-1">
+              <LucianFloatingField
+                label="수거 희망일"
+                type="date"
+                value={desiredDate}
+                onChange={(e) => setDesiredDate(e.target.value)}
+                required
+              />
+              <div className="flex items-start justify-between gap-3 p-3.5 bg-slate-50 border border-slate-200 rounded-2xl">
+                <label htmlFor="must-pickup-switch" className="text-xs leading-relaxed flex-1 cursor-pointer select-none">
+                  <span className="font-bold text-slate-800 block mb-0.5">이삿날 등 지정일 필수 수거</span>
+                  <span className="text-slate-500">해당 날짜 방문이 꼭 필요한 경우에만 켜주세요.</span>
+                </label>
+                <LucianSwitch id="must-pickup-switch" checked={isMustPickupDate} onChange={setIsMustPickupDate} />
+              </div>
+              {isMustPickupDate && (
+                <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-xl text-xs font-medium leading-relaxed">
+                  필수 수거 선택 시 배차 일정을 위해 접수 후 <b>카카오톡 채널 또는 앱 메시지</b>로도 안내를 남겨주세요.
+                </div>
+              )}
+            </div>
+
+            <LucianActionButton
+              type="submit"
+              loading={isLoading}
+              loadingText="수거 접수 중..."
+              disabled={isLoading || (estimatedWeight !== '' && Number(estimatedWeight) < 20)}
+              className="w-full"
+            >
+              {editMode ? '신청 수정 저장하기' : '수거 신청 완료하기'}
+            </LucianActionButton>
+          </form>
+        </div>
       </div>
     </div>
-    </>
   );
 }

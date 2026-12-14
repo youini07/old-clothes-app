@@ -12,7 +12,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.sendCrmNotification = exports.sendCompletionToCustomer = exports.sendScheduleConfirmedToCustomer = exports.sendAssignmentToCustomer = exports.sendNewRequestToPartner = exports.sendDepartureNotification = void 0;
+exports.sendCancelledRequestToPartner = exports.sendCrmNotification = exports.sendCompletionToCustomer = exports.sendScheduleConfirmedToCustomer = exports.sendAssignmentToCustomer = exports.sendNewRequestToPartner = exports.sendDepartureNotification = void 0;
 const axios_1 = __importDefault(require("axios"));
 // 환경 변수 설정
 const ALIGO_API_KEY = process.env.ALIGO_API_KEY || 'your_aligo_api_key';
@@ -150,3 +150,18 @@ const sendCrmNotification = (phone, userName, partnerName, link) => __awaiter(vo
     return sendNotification(tplCode, phone, userName, message, '재수거 안내 알림톡');
 });
 exports.sendCrmNotification = sendCrmNotification;
+/**
+ * 고객이 수거 신청을 직접 취소했을 때 담당 파트너 사장님께 보조 SMS/알림톡을 발송합니다.
+ * 왜 실패를 삼키고 boolean을 반환하는가: 외부 문자 게이트웨이 일시 장애가 나더라도 본 수거 취소 및 인앱 알람은 정상 처리되어야 하기 때문입니다.
+ */
+const sendCancelledRequestToPartner = (partnerPhone, customerName, address, visitDate, useBizMessage) => __awaiter(void 0, void 0, void 0, function* () {
+    if (!useBizMessage || !partnerPhone)
+        return false;
+    const dateLabel = visitDate
+        ? new Date(visitDate).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' })
+        : '미정';
+    const message = `[올클 취소 알림]\n고객님이 수거 신청을 취소했습니다.\n- 고객명: ${customerName}\n- 수거지: ${address}\n- 예정일: ${dateLabel}\n\n관리자 수거리스트에서 자동으로 제외되었습니다.`;
+    const tplCode = process.env.ALIGO_TPL_CANCELLED || 'TPL_007';
+    return sendNotification(tplCode, partnerPhone, customerName, message, '고객 수거 취소 알림');
+});
+exports.sendCancelledRequestToPartner = sendCancelledRequestToPartner;

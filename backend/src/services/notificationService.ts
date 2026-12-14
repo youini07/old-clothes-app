@@ -151,3 +151,23 @@ export const sendCrmNotification = async (phone: string, userName: string, partn
   const tplCode = process.env.ALIGO_TPL_CRM || 'TPL_006';
   return sendNotification(tplCode, phone, userName, message, '재수거 안내 알림톡');
 };
+
+/**
+ * 고객이 수거 신청을 직접 취소했을 때 담당 파트너 사장님께 보조 SMS/알림톡을 발송합니다.
+ * 왜 실패를 삼키고 boolean을 반환하는가: 외부 문자 게이트웨이 일시 장애가 나더라도 본 수거 취소 및 인앱 알람은 정상 처리되어야 하기 때문입니다.
+ */
+export const sendCancelledRequestToPartner = async (
+  partnerPhone: string,
+  customerName: string,
+  address: string,
+  visitDate: Date | null,
+  useBizMessage: boolean
+) => {
+  if (!useBizMessage || !partnerPhone) return false;
+  const dateLabel = visitDate
+    ? new Date(visitDate).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' })
+    : '미정';
+  const message = `[올클 취소 알림]\n고객님이 수거 신청을 취소했습니다.\n- 고객명: ${customerName}\n- 수거지: ${address}\n- 예정일: ${dateLabel}\n\n관리자 수거리스트에서 자동으로 제외되었습니다.`;
+  const tplCode = process.env.ALIGO_TPL_CANCELLED || 'TPL_007';
+  return sendNotification(tplCode, partnerPhone, customerName, message, '고객 수거 취소 알림');
+};

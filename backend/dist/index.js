@@ -59,6 +59,7 @@ const driver_1 = __importDefault(require("./routes/driver"));
 const chat_1 = __importDefault(require("./routes/chat"));
 const board_1 = __importDefault(require("./routes/board"));
 const smsWebhook_1 = __importStar(require("./routes/smsWebhook"));
+const requestLifecycleHelpers_1 = require("./lib/requestLifecycleHelpers");
 const errorHandler_1 = require("./middleware/errorHandler");
 const prisma_1 = require("./lib/prisma");
 const eventProofUtils_1 = require("./lib/eventProofUtils");
@@ -212,6 +213,7 @@ app.use(errorHandler_1.globalErrorHandler);
 (0, crmCron_1.initCrmCron)();
 server.listen(port, () => {
     console.log(`Server is running on port ${port}`);
-    // 서버 시작 시 문자 자동접수 스키마 보장 및 DB에 영구 백업된 Gemini AI 키 복원
+    // 서버 시작 시 문자 자동접수·취소알림 스키마 보장 및 DB에 영구 백업된 Gemini AI 키 복원
     void (0, smsWebhook_1.ensureSmsSchemaColumnsAndGeminiKey)();
+    void (0, requestLifecycleHelpers_1.ensureCancelNotificationTable)(prisma_1.prisma);
 });

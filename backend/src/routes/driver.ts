@@ -159,7 +159,7 @@ router.get('/requests', authenticate, requireRole(['DRIVER', 'PARTNER']), async 
       prisma.request.findMany({
         where: {
           ...baseDriverWhere,
-          status: { not: 'COMPLETED' }
+          status: { notIn: ['COMPLETED', 'CANCELLED'] }
         },
         orderBy: [
           { orderIndex: 'asc' },
@@ -225,6 +225,7 @@ router.get('/requests/calendar', authenticate, requireRole(['DRIVER', 'PARTNER']
     const rawRequests = await prisma.request.findMany({
       where: {
         driverId: driverProfile.id,
+        status: { not: 'CANCELLED' },
         ...demoExcludeFilter,
         OR: [
           { desiredDate: { gte: startDate, lt: endDate } },

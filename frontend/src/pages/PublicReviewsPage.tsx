@@ -6,6 +6,14 @@ import {
   normalizePublicReviews,
   type SeoReviewItem,
 } from '../components/SeoReviewSection';
+import {
+  LucianEmptyState,
+  LucianPagination,
+  LucianReviewSummary,
+  LucianSkeletonCard,
+  LucianSlidingTabs,
+  LucianSmartHeader,
+} from '../components/lucian';
 
 const KAKAO_LOGIN_URL = `${import.meta.env.VITE_API_URL}/auth/kakao`;
 
@@ -29,7 +37,10 @@ export default function PublicReviewsPage() {
   const [reviews, setReviews] = useState<SeoReviewItem[]>(DEFAULT_SEO_REVIEWS);
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedRegion, setSelectedRegion] = useState<string>('ALL');
+  const [selectedStarFilter, setSelectedStarFilter] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const PAGE_SIZE = 12;
 
   // 페이지 진입 시 스크롤 최상단 이동 및 브라우저 문서 타이틀(SEO) 업데이트
   useEffect(() => {
@@ -84,9 +95,12 @@ export default function PublicReviewsPage() {
     };
   }, []);
 
-  // 지역 탭 + 검색어(동네명, 수거품목 등) 복합 필터링
+  // 지역 탭 + 별점 필터 + 검색어 복합 필터링
   const filteredReviews = useMemo(() => {
     return reviews.filter((review) => {
+      if (selectedStarFilter !== null && (review.stars || 5) !== selectedStarFilter) {
+        return false;
+      }
       // 1. 지역 필터
       if (selectedRegion !== 'ALL') {
         const regionObj = REGION_CATEGORIES.find((r) => r.key === selectedRegion);
@@ -107,32 +121,47 @@ export default function PublicReviewsPage() {
 
       return true;
     });
-  }, [reviews, selectedRegion, searchQuery]);
+  }, [reviews, selectedRegion, selectedStarFilter, searchQuery]);
 
-  // 평균 평점 계산
-  const averageRating = useMemo(() => {
-    if (reviews.length === 0) return '5.0';
-    const total = reviews.reduce((sum, r) => sum + (r.stars || 5), 0);
-    return (total / reviews.length).toFixed(1);
+  const starSummary = useMemo(() => {
+    const dist: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    let sum = 0;
+    reviews.forEach((r) => {
+      const s = Math.min(5, Math.max(1, Math.round(r.stars || 5)));
+      dist[s] = (dist[s] || 0) + 1;
+      sum += s;
+    });
+    const avg = reviews.length > 0 ? sum / reviews.length : 5.0;
+    return { avg, dist };
   }, [reviews]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredReviews.length / PAGE_SIZE));
+  const paginatedReviews = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filteredReviews.slice(start, start + PAGE_SIZE);
+  }, [filteredReviews, currentPage]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedRegion, selectedStarFilter, searchQuery]);
+
   return (
-    <div className="min-h-screen bg-[#F7F8FC] text-gray-900 font-sans">
-      {/* 상단 고정 네비게이션 헤더 */}
-      <header className="sticky top-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-xs">
+    <div className="ux min-h-screen app-bg text-slate-900 font-sans">
+      {/* 상단 스마트 헤더 (#212) */}
+      <LucianSmartHeader>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-gray-600 hover:text-primary-600 transition-colors py-2 px-3 rounded-xl hover:bg-gray-50"
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-600 hover:text-blue-600 transition-colors py-2 px-3 rounded-xl hover:bg-slate-100/70"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>홈으로</span>
             </Link>
-            <span className="text-gray-200">|</span>
+            <span className="text-slate-200">|</span>
             <Link to="/" className="flex items-baseline gap-1.5">
-              <span className="text-xl font-black tracking-tight text-primary-600">올클</span>
-              <span className="text-xs font-extrabold text-gray-400 hidden sm:inline">ALL-CLEAR</span>
+              <span className="text-xl font-black tracking-tight text-blue-600">올클</span>
+              <span className="text-xs font-extrabold text-slate-400 hidden sm:inline">ALL-CLEAR</span>
             </Link>
           </div>
 
@@ -140,21 +169,19 @@ export default function PublicReviewsPage() {
             href={KAKAO_LOGIN_URL}
             className="px-4 py-2 rounded-full bg-[#FEE500] text-yellow-950 text-xs sm:text-sm font-extrabold hover:brightness-95 transition-all shadow-xs"
           >
-            💬 3초 수거 신청하기
+            3초 수거 신청
           </a>
         </div>
-      </header>
+      </LucianSmartHeader>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         {/* 상단 히어로 & SEO H1 헤더 */}
-        <section className="bg-gradient-to-br from-primary-600 to-indigo-700 rounded-3xl p-6 sm:p-10 text-white shadow-xl mb-10 relative overflow-hidden">
-          <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
-
+        <section className="bg-gradient-to-br from-slate-900 via-blue-950 to-blue-900 rounded-3xl p-6 sm:p-10 text-white shadow-xl mb-8 relative overflow-hidden">
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs text-xs font-extrabold mb-4">
                 <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>100% 실제 수거 영수증 연동 고객 후기</span>
+                <span>실제 수거 영수증 연동 고객 후기</span>
               </div>
               <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight break-keep">
                 올클 헌옷 방문수거 후기 &amp; 지역별 실제 정산 내역
@@ -165,82 +192,75 @@ export default function PublicReviewsPage() {
               </p>
             </div>
 
-            {/* 평점 요약 박스 */}
-            <div className="bg-white/15 backdrop-blur-md border border-white/20 rounded-2xl p-5 text-center shrink-0 min-w-[200px]">
+            <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-5 text-center shrink-0 min-w-[200px]">
               <p className="text-xs font-bold text-blue-100 mb-1">고객 평균 만족도</p>
-              <div className="text-3xl sm:text-4xl font-black text-amber-300 tracking-tight">
-                ★ {averageRating} <span className="text-base font-bold text-white/80">/ 5.0</span>
+              <div className="text-3xl sm:text-4xl font-black text-amber-300 tracking-tight ux-num">
+                ★ {starSummary.avg.toFixed(1)} <span className="text-base font-bold text-white/80">/ 5.0</span>
               </div>
               <p className="text-[11px] text-blue-100 font-medium mt-2 flex items-center justify-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-green-300" />
-                <span>수거 완료 영수증 인증 리뷰</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
+                <span>수거 완료 영수증 인증</span>
               </p>
             </div>
           </div>
         </section>
 
+        {/* 별점 분포 및 클릭 필터 (#446 + #261) */}
+        <div className="mb-8">
+          <LucianReviewSummary
+            average={starSummary.avg}
+            totalCount={reviews.length}
+            distribution={starSummary.dist}
+            selectedStar={selectedStarFilter}
+            onSelectStar={setSelectedStarFilter}
+          />
+        </div>
+
         {/* 지역별 필터 & 키워드 검색 바 */}
         <section aria-label="리뷰 지역 및 키워드 검색" className="mb-8 space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {REGION_CATEGORIES.map((cat) => {
-              const active = selectedRegion === cat.key;
-              return (
-                <button
-                  key={cat.key}
-                  type="button"
-                  onClick={() => setSelectedRegion(cat.key)}
-                  className={`px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
-                    active
-                      ? 'bg-primary-600 text-white shadow-md shadow-primary-500/20'
-                      : 'bg-white text-gray-600 border border-gray-200 hover:border-primary-200 hover:text-primary-600'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
-          </div>
+          <LucianSlidingTabs
+            variant="segmented"
+            ariaLabel="후기 지역 필터"
+            value={selectedRegion}
+            onChange={setSelectedRegion}
+            className="w-full sm:w-auto"
+            items={REGION_CATEGORIES.map((cat) => ({ id: cat.key, label: cat.label }))}
+          />
 
           <div className="relative max-w-md">
-            <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="우리 동네 이름(예: 동탄, 수지, 광교)이나 품목(헌옷, 헌책, 냄비) 검색"
-              className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white border border-gray-200 text-sm font-medium text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-primary-500 shadow-2xs"
+              className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white border border-slate-200 text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 shadow-2xs"
             />
           </div>
         </section>
 
         {/* 리뷰 카드 그리드 목록 */}
         {loading ? (
-          <div className="py-20 text-center">
-            <div className="w-9 h-9 border-4 border-blue-200 border-t-primary-600 rounded-full animate-spin mx-auto mb-3"></div>
-            <p className="text-sm text-gray-500 font-bold">실시간 수거 후기를 불러오는 중입니다...</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <LucianSkeletonCard count={3} />
+            <LucianSkeletonCard count={3} className="hidden md:grid" />
+            <LucianSkeletonCard count={3} className="hidden lg:grid" />
           </div>
         ) : filteredReviews.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-gray-100 p-12 text-center shadow-xs">
-            <p className="text-gray-700 font-extrabold text-base mb-2">
-              검색하신 조건에 맞는 후기가 아직 없습니다.
-            </p>
-            <p className="text-xs text-gray-400 mb-5">
-              다른 지역 탭을 선택하시거나 검색어를 지워보세요.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedRegion('ALL');
-                setSearchQuery('');
-              }}
-              className="px-5 py-2.5 rounded-xl bg-primary-600 text-white text-xs font-extrabold hover:bg-primary-700 transition-colors"
-            >
-              전체 지역 후기 보기
-            </button>
-          </div>
+          <LucianEmptyState
+            title="검색하신 조건에 맞는 후기가 아직 없습니다"
+            description="다른 지역 또는 별점 필터를 선택하시거나 검색어를 지워보세요."
+            actionLabel="전체 후기 보기"
+            onAction={() => {
+              setSelectedRegion('ALL');
+              setSelectedStarFilter(null);
+              setSearchQuery('');
+            }}
+          />
         ) : (
+          <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-            {filteredReviews.map((review) => {
+            {paginatedReviews.map((review) => {
               const firstItem = review.receiptDetails.split('|')[0]?.trim() || '헌옷 방문수거';
               return (
                 <article
@@ -327,6 +347,19 @@ export default function PublicReviewsPage() {
               );
             })}
           </div>
+          {totalPages > 1 && (
+            <div className="mt-10 flex justify-center">
+              <LucianPagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={(page) => {
+                  setCurrentPage(page);
+                  window.scrollTo({ top: 320, behavior: 'smooth' });
+                }}
+              />
+            </div>
+          )}
+          </>
         )}
 
         {/* 하단 SEO 지역 키워드 요약 & 수거 신청 CTA */}

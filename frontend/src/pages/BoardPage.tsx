@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { ArrowLeft } from 'lucide-react';
 import ReviewCustomerContact from '../components/ReviewCustomerContact';
+import {
+  LucianEmptyState,
+  LucianPagination,
+  LucianSkeletonCard,
+  LucianSlidingTabs,
+  LucianSmartHeader,
+} from '../components/lucian';
 
 // ──────────────────────────────────────────
 // 타입 정의
@@ -225,40 +233,46 @@ export default function BoardPage() {
   // 렌더링
   // ──────────────────────────────────────────
   return (
-    <div className="min-h-[100dvh] bg-gray-50 font-sans">
-      {/* 상단 헤더 */}
-      <div className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white px-4 py-5 sticky top-0 z-50 shadow-lg">
-        <div className="max-w-lg mx-auto flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="p-2 hover:bg-white/10 rounded-xl transition-colors">
-            <span className="text-xl">←</span>
-          </button>
-          <div>
-            <h1 className="text-lg font-extrabold tracking-tight">📋 게시판</h1>
-            {partnerName && <p className="text-xs text-blue-200 font-medium">{partnerName}</p>}
+    <div className="ux min-h-[100dvh] app-bg font-sans">
+      {/* 상단 스마트 헤더 (#212) */}
+      <LucianSmartHeader>
+        <div className="max-w-lg mx-auto px-4 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="p-2 hover:bg-slate-100 rounded-xl text-slate-700 transition-colors"
+              aria-label="뒤로 가기"
+            >
+              <ArrowLeft size={19} />
+            </button>
+            <div>
+              <h1 className="text-base font-extrabold tracking-tight text-slate-900">게시판</h1>
+              {partnerName && <p className="text-xs text-slate-500 font-medium">{partnerName}</p>}
+            </div>
           </div>
         </div>
-      </div>
+      </LucianSmartHeader>
 
-      {/* 탭 네비게이션 */}
-      <div className="bg-white border-b border-gray-200 sticky top-[76px] z-40">
-        <div className="max-w-lg mx-auto flex">
-          {[
-            { key: 'notices' as TabType, label: '📢 공지사항', },
-            { key: 'inquiries' as TabType, label: '💬 고객문의', },
-            { key: 'reviews' as TabType, label: '⭐ 후기', },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => { setActiveTab(tab.key); setPage(1); setSelectedPost(null); }}
-              className={`flex-1 py-3.5 text-sm font-bold text-center transition-all border-b-2 ${
-                activeTab === tab.key
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-gray-400 hover:text-gray-600'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+      {/* 탭 네비게이션 (#416) */}
+      <div className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 py-2.5 px-4 sticky top-16 z-30">
+        <div className="max-w-lg mx-auto">
+          <LucianSlidingTabs
+            variant="segmented"
+            ariaLabel="게시판 분류"
+            value={activeTab}
+            onChange={(tab) => {
+              setActiveTab(tab);
+              setPage(1);
+              setSelectedPost(null);
+            }}
+            className="w-full"
+            items={[
+              { id: 'notices', label: '공지사항' },
+              { id: 'inquiries', label: '고객문의' },
+              { id: 'reviews', label: '후기' },
+            ]}
+          />
         </div>
       </div>
 
@@ -268,15 +282,12 @@ export default function BoardPage() {
         {activeTab === 'notices' && (
           <div>
             {loading ? (
-              <div className="text-center py-16">
-                <div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
-                <p className="text-sm text-gray-400">불러오는 중...</p>
-              </div>
+              <LucianSkeletonCard count={3} />
             ) : posts.length === 0 ? (
-              <div className="text-center py-16">
-                <div className="text-5xl mb-4">📢</div>
-                <p className="text-gray-400 font-medium">등록된 공지사항이 없습니다.</p>
-              </div>
+              <LucianEmptyState
+                title="등록된 공지사항이 없습니다"
+                description="파트너 공지사항이 등록되면 이곳에서 확인하실 수 있습니다."
+              />
             ) : (
               <div className="space-y-3">
                 {posts.map((post) => (
@@ -456,15 +467,12 @@ export default function BoardPage() {
             )}
 
             {loading ? (
-              <div className="text-center py-16">
-                <div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-3"></div>
-                <p className="text-sm text-gray-400">불러오는 중...</p>
-              </div>
+              <LucianSkeletonCard count={3} />
             ) : posts.length === 0 ? (
-              <div className="text-center py-16">
-                <div className="text-5xl mb-4">⭐</div>
-                <p className="text-gray-400 font-medium">아직 등록된 후기가 없습니다.</p>
-              </div>
+              <LucianEmptyState
+                title="아직 등록된 후기가 없습니다"
+                description="수거 완료 후 영수증에서 간편리뷰를 등록하시면 이곳에 게시됩니다."
+              />
             ) : (
               <div className="space-y-3">
                 {posts.map((post) => (
@@ -539,26 +547,14 @@ export default function BoardPage() {
           </div>
         )}
 
-        {/* 페이지네이션 */}
+        {/* 페이지네이션 (#449) */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-center gap-2 mt-8">
-            <button
-              onClick={() => setPage(p => Math.max(1, p - 1))}
-              disabled={page <= 1}
-              className="px-4 py-2 rounded-xl text-sm font-bold bg-white border border-gray-200 text-gray-600 disabled:opacity-30 hover:bg-gray-50 transition-colors"
-            >
-              ←
-            </button>
-            <span className="text-sm font-bold text-gray-500">
-              {page} / {totalPages}
-            </span>
-            <button
-              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-              disabled={page >= totalPages}
-              className="px-4 py-2 rounded-xl text-sm font-bold bg-white border border-gray-200 text-gray-600 disabled:opacity-30 hover:bg-gray-50 transition-colors"
-            >
-              →
-            </button>
+          <div className="flex justify-center mt-8">
+            <LucianPagination
+              currentPage={page}
+              totalPages={totalPages}
+              onPageChange={setPage}
+            />
           </div>
         )}
       </div>

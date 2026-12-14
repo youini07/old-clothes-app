@@ -1,8 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
 import Spinner from '../components/Spinner';
 import AddressSearchModal from '../components/AddressSearchModal';
+import {
+  LucianActionButton,
+  LucianFloatingField,
+  LucianSlidingTabs,
+  LucianSwitch,
+  useLucianToast,
+} from '../components/lucian';
 
 interface PartnerOption {
   id: string;
@@ -11,8 +19,10 @@ interface PartnerOption {
 }
 
 export default function Login() {
+  const toast = useLucianToast();
   const [mode, setMode] = useState<'LOGIN' | 'REGISTER'>('LOGIN');
   const [registerRole, setRegisterRole] = useState<'PARTNER' | 'DRIVER'>('PARTNER');
+  const [showLoginPw, setShowLoginPw] = useState(false);
   
   // Login State
   const [email, setEmail] = useState(() => localStorage.getItem('auto_login') === 'true' ? localStorage.getItem('saved_email') || '' : '');
@@ -80,7 +90,7 @@ export default function Login() {
         navigate('/driver');
       }
     } catch (error: any) {
-      alert('데모 로그인 실패: ' + (error.response?.data?.error || '서버 오류'));
+      toast.error('데모 로그인 실패: ' + (error.response?.data?.error || '서버 오류'));
     } finally {
       setLoading(false);
     }
@@ -124,13 +134,13 @@ export default function Login() {
         }
         navigate('/driver');
       } else {
-        alert('관리자 권한이 없습니다.');
+        toast.error('관리자 권한이 없습니다.');
         localStorage.clear();
       }
 
     } catch (error: any) {
       const msg = error.response?.data?.error || '로그인에 실패했습니다. 이메일과 비밀번호를 확인해주세요.';
-      alert(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -140,11 +150,13 @@ export default function Login() {
     e.preventDefault();
     
     if (regPassword !== regPasswordConfirm) {
-      return alert('비밀번호가 일치하지 않습니다.');
+      toast.warn('비밀번호가 일치하지 않습니다.');
+      return;
     }
     
     if (registerRole === 'DRIVER' && !selectedPartnerId) {
-      return alert('소속 업체를 선택해주세요.');
+      toast.warn('소속 업체를 선택해주세요.');
+      return;
     }
 
     setLoading(true);
@@ -163,7 +175,7 @@ export default function Login() {
         zipCode: regZipCode
       });
 
-      alert('회원가입이 완료되었습니다. 환영합니다!');
+      toast.success('회원가입이 완료되었습니다. 환영합니다!');
       
       const { token, user } = res.data;
       localStorage.setItem('auth_token', token);
@@ -178,7 +190,7 @@ export default function Login() {
       }
     } catch (error: any) {
       const msg = error.response?.data?.error || '회원가입에 실패했습니다.';
-      alert(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -186,108 +198,99 @@ export default function Login() {
 
   return (
     <>
-      <div className="min-h-screen app-bg flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white rounded-3xl shadow-xl overflow-hidden">
+      <div className="ux min-h-screen app-bg flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden">
         
-        {/* 상단 장식 */}
-        <div className="bg-primary-600 p-8 text-center relative overflow-hidden">
+        {/* 상단 헤더 */}
+        <div className="bg-gradient-to-br from-slate-900 via-blue-950 to-blue-900 p-8 text-center relative overflow-hidden">
           <div className="absolute top-0 right-0 -mr-8 -mt-8 w-32 h-32 rounded-full bg-white opacity-10"></div>
           <div className="absolute bottom-0 left-0 -ml-8 -mb-8 w-24 h-24 rounded-full bg-white opacity-10"></div>
           <button
             type="button"
             onClick={() => { localStorage.clear(); window.location.href = '/'; }}
-            className="flex items-center text-sm text-white/70 hover:text-white transition-colors mb-4 relative z-20"
+            className="flex items-center text-sm text-white/75 hover:text-white transition-colors mb-4 relative z-20"
           >
             <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7"></path></svg>
-            고객 로그인 페이지로 가기
+            고객 홈으로 돌아가기
           </button>
-          <h1 className="text-3xl font-extrabold text-white relative z-10 tracking-tight">
+          <h1 className="text-3xl font-black text-white relative z-10 tracking-tight">
             올클 통합 파트너
           </h1>
-          <p className="text-primary-100 mt-2 relative z-10 text-sm font-medium">
-            사장님 / 기사님 전용 업무시스템
+          <p className="text-blue-200 mt-2 relative z-10 text-sm font-medium">
+            사장님 · 기사님 전용 배차 업무시스템
           </p>
         </div>
 
-        {/* 탭 전환 */}
-        <div className="flex border-b border-gray-200">
-          <button
-            onClick={() => setMode('LOGIN')}
-            className={`flex-1 py-4 text-sm font-bold text-center transition-colors ${
-              mode === 'LOGIN' ? 'text-primary-600 border-b-2 border-primary-600' : 'text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            로그인
-          </button>
-          <button
-            onClick={() => setMode('REGISTER')}
-            className={`flex-1 py-4 text-sm font-bold text-center transition-colors ${
-              mode === 'REGISTER' ? 'text-primary-600 border-b-2 border-primary-600' : 'text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            회원가입
-          </button>
+        {/* 탭 전환 (#416) */}
+        <div className="px-8 pt-6 pb-2 flex justify-center">
+          <LucianSlidingTabs
+            variant="segmented"
+            ariaLabel="로그인 및 회원가입 전환"
+            value={mode}
+            onChange={setMode}
+            className="w-full"
+            items={[
+              { id: 'LOGIN', label: '로그인' },
+              { id: 'REGISTER', label: '회원가입' },
+            ]}
+          />
         </div>
 
-        <div className="p-8">
+        <div className="p-8 pt-5">
           {mode === 'LOGIN' && (
             <>
-              <form onSubmit={handleLogin} className="space-y-6">
-                <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-2">이메일 (ID)</label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:bg-white transition-colors outline-none"
-                    placeholder="admin@test.com"
-                  />
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-2">비밀번호</label>
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:bg-white transition-colors outline-none"
-                    placeholder="••••••••"
-                  />
-                </div>
+              <form onSubmit={handleLogin} className="space-y-5">
+                <LucianFloatingField
+                  label="이메일 (아이디)"
+                  type="email"
+                  autoComplete="username"
+                  required
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                />
 
-                <div className="flex items-center">
-                  <input
-                    type="checkbox"
-                    id="autoLogin"
-                    checked={autoLogin}
-                    onChange={e => setAutoLogin(e.target.checked)}
-                    className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
-                  />
-                  <label htmlFor="autoLogin" className="ml-2 block text-sm text-gray-900 cursor-pointer">
+                <LucianFloatingField
+                  label="비밀번호"
+                  type={showLoginPw ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  rightSlot={
+                    <button
+                      type="button"
+                      onClick={() => setShowLoginPw((v) => !v)}
+                      aria-label={showLoginPw ? '비밀번호 숨기기' : '비밀번호 보기'}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                    >
+                      {showLoginPw ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  }
+                />
+
+                <div className="flex items-center justify-between pt-1">
+                  <label htmlFor="auto-login-switch" className="text-xs font-bold text-slate-600 cursor-pointer select-none">
                     아이디/비밀번호 저장 (자동 로그인)
                   </label>
+                  <LucianSwitch id="auto-login-switch" checked={autoLogin} onChange={setAutoLogin} />
                 </div>
 
-                <button
+                <LucianActionButton
                   type="submit"
-                  disabled={loading}
-                  className={`w-full flex justify-center items-center gap-2 py-4 rounded-xl font-bold text-white shadow-lg transition-all ${
-                    loading ? 'bg-primary-400 cursor-not-allowed' : 'bg-primary-600 hover:bg-primary-700 hover:shadow-primary-500/30 active:scale-[0.98]'
-                  }`}
+                  loading={loading}
+                  loadingText="로그인 중..."
+                  className="w-full"
                 >
-                  {loading && <Spinner className="w-5 h-5 text-white" />}
-                  {loading ? '로그인 중...' : '로그인'}
-                </button>
+                  로그인
+                </LucianActionButton>
               </form>
               
-              <div className="relative my-8">
+              <div className="relative my-7">
                 <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                  <div className="w-full border-t border-gray-200"></div>
+                  <div className="w-full border-t border-slate-200"></div>
                 </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="px-2 bg-white text-gray-400 font-semibold">영업 및 시연용 데모 로그인</span>
+                <div className="relative flex justify-center text-xs">
+                  <span className="px-3 bg-white text-slate-400 font-bold">체험용 데모 로그인</span>
                 </div>
               </div>
 
@@ -295,16 +298,16 @@ export default function Login() {
                 <button
                   onClick={() => handleDemoLogin('PARTNER')}
                   type="button"
-                  className="py-3 px-4 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-bold rounded-2xl text-sm transition-all text-center flex items-center justify-center gap-1.5 active:scale-95 shadow-sm"
+                  className="py-3 px-4 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 font-bold rounded-2xl text-sm transition-all text-center flex items-center justify-center gap-1.5 active:scale-95"
                 >
-                  🏢 사장님 데모
+                  사장님 데모
                 </button>
                 <button
                   onClick={() => handleDemoLogin('DRIVER')}
                   type="button"
-                  className="py-3 px-4 bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-950 font-bold rounded-2xl text-sm transition-all text-center flex items-center justify-center gap-1.5 active:scale-95 shadow-sm"
+                  className="py-3 px-4 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-900 font-bold rounded-2xl text-sm transition-all text-center flex items-center justify-center gap-1.5 active:scale-95"
                 >
-                  🚚 기사님 데모
+                  기사님 데모
                 </button>
               </div>
             </>
@@ -312,26 +315,19 @@ export default function Login() {
 
           {mode === 'REGISTER' && (
             <form onSubmit={handleRegister} className="space-y-5">
-              {/* 가입 유형 선택 */}
-              <div className="flex gap-2 p-1 bg-gray-100 rounded-xl mb-6">
-                <button
-                  type="button"
-                  onClick={() => setRegisterRole('PARTNER')}
-                  className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${
-                    registerRole === 'PARTNER' ? 'bg-white shadow text-primary-700' : 'text-gray-500 hover:text-gray-700'
-                  }`}
-                >
-                  🏢 사장님 가입
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRegisterRole('DRIVER')}
-                  className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${
-                    registerRole === 'DRIVER' ? 'bg-white shadow text-sky-700' : 'text-gray-500 hover:text-gray-700'
-                  }`}
-                >
-                  🚚 기사님 가입
-                </button>
+              {/* 가입 유형 선택 (#416) */}
+              <div className="mb-4">
+                <LucianSlidingTabs
+                  variant="segmented"
+                  ariaLabel="가입 유형 선택"
+                  value={registerRole}
+                  onChange={setRegisterRole}
+                  className="w-full"
+                  items={[
+                    { id: 'PARTNER', label: '사장님 가입' },
+                    { id: 'DRIVER', label: '기사님 가입' },
+                  ]}
+                />
               </div>
 
               {registerRole === 'DRIVER' && (

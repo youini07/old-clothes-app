@@ -135,8 +135,12 @@ export const initCrmCron = () => {
           const driverProfile = await prisma.driverProfile.findUnique({ where: { userId: user.id } });
           if (driverProfile) {
             await prisma.request.updateMany({
-              where: { driverId: driverProfile.id, status: { not: 'COMPLETED' } },
-              data: { driverId: null, status: 'ASSIGNED', confirmedDate: null, etaMinutes: null }
+              where: { driverId: driverProfile.id, status: { notIn: ['COMPLETED', 'CANCELLED'] } },
+              data: { driverId: null, status: 'ASSIGNED', etaMinutes: null }
+            });
+            await prisma.request.updateMany({
+              where: { driverId: driverProfile.id, status: 'CANCELLED' },
+              data: { driverId: null }
             });
             await prisma.driverProfile.delete({ where: { id: driverProfile.id } });
           }

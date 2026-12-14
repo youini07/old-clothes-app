@@ -5,6 +5,12 @@ import * as XLSX from 'xlsx';
 import MapRegionSelector from '../components/MapRegionSelector';
 import Spinner from '../components/Spinner';
 import SuperAdminSmsAiModal from '../components/SuperAdminSmsAiModal';
+import {
+  LucianCopyButton,
+  LucianSkeletonCard,
+  LucianSlidingTabs,
+  useLucianToast,
+} from '../components/lucian';
 
 interface Partner {
   id: string;
@@ -19,6 +25,7 @@ interface Partner {
 
 export default function SuperAdminDashboard() {
   const navigate = useNavigate();
+  const toast = useLucianToast();
   const [partners, setPartners] = useState<Partner[]>([]);
   const [loading, setLoading] = useState(!!localStorage.getItem('superadmin_token'));
   const [authToken, setAuthToken] = useState<string | null>(localStorage.getItem('superadmin_token'));
@@ -507,30 +514,39 @@ export default function SuperAdminDashboard() {
             </div>
           </div>
         </div>
-        {/* 탭 전환 */}
-        <div className="flex glass-tabbar rounded-2xl p-1 mb-6 flex-wrap md:flex-nowrap gap-1">
-          <button onClick={() => setActiveView('partners')} className={`flex-1 min-w-[120px] py-3 rounded-xl text-sm font-bold transition-all ${activeView === 'partners' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>{'\uD83D\uDCCB'} 파트너 관리</button>
-          <button onClick={() => setActiveView('monitoring')} className={`flex-1 min-w-[120px] py-3 rounded-xl text-sm font-bold transition-all ${activeView === 'monitoring' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>{'\uD83D\uDCCA'} 통합 모니터링</button>
-          <button onClick={() => setActiveView('accounts')} className={`flex-1 min-w-[120px] py-3 rounded-xl text-sm font-bold transition-all ${activeView === 'accounts' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>🚀 전체 계정 로그인</button>
-          <button onClick={() => setActiveView('customers')} className={`flex-1 min-w-[120px] py-3 rounded-xl text-sm font-bold transition-all ${activeView === 'customers' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>👥 고객 DB</button>
+        {/* 탭 전환 (#039) */}
+        <div className="mb-6 flex justify-start">
+          <LucianSlidingTabs
+            variant="pill"
+            ariaLabel="슈퍼 관리자 메뉴"
+            value={activeView}
+            onChange={setActiveView}
+            className="w-full sm:w-auto"
+            items={[
+              { id: 'partners', label: '파트너 관리', count: partners.length },
+              { id: 'monitoring', label: '통합 모니터링' },
+              { id: 'accounts', label: '전체 계정 로그인' },
+              { id: 'customers', label: '고객 DB' },
+            ]}
+          />
         </div>
 
         {/* 모니터링 뷰 */}
         {activeView === 'monitoring' && monitoring && (
           <div className="space-y-6">
-            {/* 기간별 현황 */}
+            {/* 기간별 현황 (통일된 슬레이트·블루 카드) */}
             <div className="grid grid-cols-3 gap-4">
-              <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl p-5 text-white">
-                <p className="text-sm opacity-80 font-medium">오늘</p>
-                <p className="text-3xl font-extrabold mt-1">{monitoring.period.today}<span className="text-lg">건</span></p>
+              <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+                <p className="text-xs font-bold text-slate-500">오늘 접수</p>
+                <p className="text-3xl font-black text-blue-600 mt-1 ux-num">{monitoring.period.today}<span className="text-base ml-0.5 font-bold text-slate-500">건</span></p>
               </div>
-              <div className="bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl p-5 text-white">
-                <p className="text-sm opacity-80 font-medium">이번 주</p>
-                <p className="text-3xl font-extrabold mt-1">{monitoring.period.thisWeek}<span className="text-lg">건</span></p>
+              <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+                <p className="text-xs font-bold text-slate-500">이번 주</p>
+                <p className="text-3xl font-black text-slate-900 mt-1 ux-num">{monitoring.period.thisWeek}<span className="text-base ml-0.5 font-bold text-slate-500">건</span></p>
               </div>
-              <div className="bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-2xl p-5 text-white">
-                <p className="text-sm opacity-80 font-medium">이번 달</p>
-                <p className="text-3xl font-extrabold mt-1">{monitoring.period.thisMonth}<span className="text-lg">건</span></p>
+              <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+                <p className="text-xs font-bold text-slate-500">이번 달</p>
+                <p className="text-3xl font-black text-emerald-600 mt-1 ux-num">{monitoring.period.thisMonth}<span className="text-base ml-0.5 font-bold text-slate-500">건</span></p>
               </div>
             </div>
 
@@ -687,15 +703,27 @@ export default function SuperAdminDashboard() {
           </div>
           
           {loading ? (
-            <div className="p-12 text-center text-gray-400 font-medium">로딩 중...</div>
+            <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <LucianSkeletonCard count={3} />
+            </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-6">
               {partners.map(partner => (
-                <div key={partner.id} className="p-6 border border-gray-100 rounded-2xl card-hover bg-white relative overflow-hidden">
+                <div key={partner.id} className="p-6 border border-slate-100 rounded-2xl card-hover bg-white relative overflow-hidden">
                   <div className="flex justify-between items-start mb-4">
                     <div>
-                      <h3 className="font-bold text-lg text-gray-900">{partner.businessName}</h3>
-                      <p className="text-sm text-gray-500">대표: {partner.ownerName} • {partner.phone}</p>
+                      <h3 className="font-bold text-lg text-slate-900">{partner.businessName}</h3>
+                      <div className="flex items-center gap-2 mt-1 flex-wrap">
+                        <p className="text-sm text-slate-500 ux-num">대표: {partner.ownerName} · {partner.phone}</p>
+                        {partner.phone && (
+                          <LucianCopyButton
+                            text={partner.phone}
+                            label="번호복사"
+                            ariaLabel="파트너 전화번호 복사"
+                            onCopied={() => toast.success(`${partner.businessName} 연락처 복사됨`)}
+                          />
+                        )}
+                      </div>
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       {partner.isApproved ? (

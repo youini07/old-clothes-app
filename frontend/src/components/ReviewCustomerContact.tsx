@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
 import { formatPhoneNumber } from '../utils/phone';
+import { LucianCopyButton, useLucianToast } from './lucian';
 
 interface ReviewCustomerContactProps {
   customerPhone?: string | null;
@@ -21,23 +21,14 @@ export default function ReviewCustomerContact({
   maskedPhone,
   showMaskedFallback = false,
 }: ReviewCustomerContactProps) {
-  const [copied, setCopied] = useState(false);
-  const timerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-      }
-    };
-  }, []);
+  const toast = useLucianToast();
 
   if (!customerPhone) {
     if (!showMaskedFallback || !maskedPhone) return null;
     return (
-      <div className="mt-2 px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-[11px] text-gray-500 flex items-center gap-1.5">
-        <span>📞 {maskedPhone}</span>
-        <span className="text-gray-400">(원본 수거내역 없음)</span>
+      <div className="mt-2 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-500 flex items-center gap-1.5 ux-num">
+        <span>{maskedPhone}</span>
+        <span className="text-slate-400">(원본 수거내역 없음)</span>
       </div>
     );
   }
@@ -46,50 +37,24 @@ export default function ReviewCustomerContact({
   const cleanedPhone = customerPhone.replace(/\D/g, '') || customerPhone;
   const showRealName = Boolean(customerName && customerName !== authorName);
 
-  const handleCopy = async () => {
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(formattedPhone);
-      } else {
-        const textarea = document.createElement('textarea');
-        textarea.value = formattedPhone;
-        textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textarea);
-      }
-      setCopied(true);
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-      }
-      timerRef.current = window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      alert(`전화번호: ${formattedPhone}`);
-    }
-  };
-
   return (
-    <div className="mt-2 px-2.5 py-1.5 bg-blue-50 border border-blue-100 rounded-lg flex items-center justify-between gap-2 flex-wrap">
+    <div className="mt-2 px-3 py-2 bg-blue-50/80 border border-blue-100 rounded-xl flex items-center justify-between gap-2 flex-wrap">
       <div className="flex items-center gap-2 flex-wrap text-xs">
         {showRealName && (
-          <span className="font-bold text-gray-800">👤 {customerName}</span>
+          <span className="font-bold text-slate-800">{customerName}</span>
         )}
         <a
           href={`tel:${cleanedPhone}`}
-          className="font-bold text-blue-700 hover:underline tabular-nums"
+          className="font-bold text-blue-700 hover:underline ux-num"
         >
-          📞 {formattedPhone}
+          {formattedPhone}
         </a>
       </div>
-      <button
-        type="button"
-        onClick={handleCopy}
-        className="px-2 py-0.5 bg-white hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[11px] font-bold transition-colors"
-      >
-        {copied ? '✓ 복사됨' : '복사'}
-      </button>
+      <LucianCopyButton
+        text={formattedPhone}
+        ariaLabel="고객 전화번호 복사"
+        onCopied={() => toast.success('고객 전화번호가 복사되었습니다.')}
+      />
     </div>
   );
 }

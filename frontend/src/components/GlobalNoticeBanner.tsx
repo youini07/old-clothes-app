@@ -67,30 +67,28 @@ export default function GlobalNoticeBanner() {
     <>
       <div 
         onClick={handleClickBanner}
-        className={`bg-gradient-to-r from-indigo-600 to-blue-600 text-white relative shadow-md z-40 ${detail ? 'cursor-pointer hover:from-indigo-700 hover:to-blue-700 transition-colors' : ''}`}
+        className={`ux u073-bar shadow-sm z-40 ${detail ? 'cursor-pointer' : ''}`}
       >
-        <div className="max-w-7xl mx-auto px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between flex-wrap">
-            <div className="w-0 flex-1 flex items-center min-w-0">
-              <span className="flex p-2 rounded-lg bg-indigo-800 bg-opacity-50 shrink-0">
-                <Megaphone className="h-5 w-5 text-white" aria-hidden="true" />
-              </span>
-              <p className="ml-3 font-medium text-sm md:text-base whitespace-nowrap truncate flex items-center">
-                {notice}
-                {detail && <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-indigo-100 text-indigo-800 shrink-0">자세히 보기</span>}
-              </p>
-            </div>
-            <div className="order-2 flex-shrink-0 sm:order-3 sm:ml-3 shrink-0">
-              <button
-                type="button"
-                onClick={handleDismiss}
-                className="-mr-1 flex p-2 rounded-md hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-white sm:-mr-2 transition-colors"
-              >
-                <span className="sr-only">닫기</span>
-                <X className="h-5 w-5 text-white" aria-hidden="true" />
-              </button>
-            </div>
+        <div className="max-w-7xl mx-auto w-full px-2 sm:px-4 flex items-center justify-between gap-2">
+          <div className="flex-1 flex items-center min-w-0 gap-2.5">
+            <span className="u073-tag">NOTICE</span>
+            <p className="font-semibold text-xs sm:text-sm whitespace-nowrap truncate flex items-center gap-2 m-0">
+              <span className="truncate">{notice}</span>
+              {detail && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-white/20 text-white shrink-0">
+                  자세히 보기
+                </span>
+              )}
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={handleDismiss}
+            className="w-7 h-7 rounded-lg grid place-items-center hover:bg-white/20 focus:outline-none transition-colors shrink-0"
+            aria-label="공지 닫기"
+          >
+            <X className="h-4 w-4 text-white" aria-hidden="true" />
+          </button>
         </div>
       </div>
 

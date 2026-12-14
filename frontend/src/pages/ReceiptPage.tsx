@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
+import { LucianActionButton, LucianCopyButton, LucianStarInput, useLucianToast } from '../components/lucian';
 
 interface CollectionItem {
   id: string;
@@ -42,36 +43,19 @@ interface ReceiptData {
 }
 
 // ──────────────────────────────────────────
-// 별점 버튼 컴포넌트 (1~5점, 탭 방식)
+// 별점 입력 (Lucian #016)
 // ──────────────────────────────────────────
-const StarRating = ({ label, emoji, value, onChange }: {
-  label: string; emoji: string; value: number; onChange: (v: number) => void;
+const StarRating = ({ label, value, onChange }: {
+  label: string; emoji?: string; value: number; onChange: (v: number) => void;
 }) => (
-  <div className="mb-4">
-    <p className="text-sm font-bold text-gray-700 mb-2 flex items-center gap-1.5">
-      <span>{emoji}</span> {label}
-    </p>
-    <div className="flex gap-1.5">
-      {[1, 2, 3, 4, 5].map((star) => (
-        <button
-          key={star}
-          type="button"
-          onClick={() => onChange(star)}
-          className={`flex-1 py-2.5 rounded-xl text-lg font-bold transition-all duration-200 ${
-            value >= star
-              ? 'bg-amber-400 text-white shadow-md scale-105'
-              : 'bg-gray-100 text-gray-300 hover:bg-gray-200'
-          }`}
-        >
-          ⭐
-        </button>
-      ))}
-    </div>
+  <div className="mb-3">
+    <LucianStarInput label={label} value={value} onChange={onChange} />
   </div>
 );
 
 export default function ReceiptPage() {
   const { id } = useParams<{ id: string }>();
+  const toast = useLucianToast();
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -358,16 +342,21 @@ export default function ReceiptPage() {
         </div>
 
         {/* 홍보 영역 (영수증 바로 밑 캡처용 컴팩트 배너) */}
-        <div className="bg-blue-50 px-4 py-3.5 border-t border-dashed border-gray-200 flex flex-col items-center justify-center gap-1.5">
-          <p className="text-[13px] font-extrabold text-gray-800">✨ 쉽고 빠른 헌옷수거 <span className="text-blue-600">올클(ALL-CLEAR)</span></p>
-          <div className="flex items-center gap-3 mt-0.5">
-            <a href="https://www.all-cle.com" className="text-[13px] font-bold text-blue-600 flex items-center gap-1" target="_blank" rel="noopener noreferrer">
-              🌐 www.all-cle.com
+        <div className="bg-slate-50 px-4 py-3.5 border-t border-dashed border-slate-200 flex flex-col items-center justify-center gap-2">
+          <p className="text-[13px] font-extrabold text-slate-800">쉽고 빠른 헌옷수거 <span className="text-blue-600">올클(ALL-CLEAR)</span></p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <a href="https://www.all-cle.com" className="text-[13px] font-bold text-blue-600" target="_blank" rel="noopener noreferrer">
+              www.all-cle.com
             </a>
-            <span className="w-px h-3 bg-gray-300"></span>
-            <a href="tel:010-5768-9952" className="text-[13px] font-bold text-gray-700 flex items-center gap-1">
-              📞 010-5768-9952
+            <span className="w-px h-3 bg-slate-300"></span>
+            <a href="tel:010-5768-9952" className="text-[13px] font-bold text-slate-700 ux-num">
+              010-5768-9952
             </a>
+            <LucianCopyButton
+              text="010-5768-9952"
+              ariaLabel="고객센터 전화번호 복사"
+              onCopied={() => toast.success('전화번호가 복사되었습니다.')}
+            />
           </div>
         </div>
 
@@ -470,13 +459,15 @@ export default function ReceiptPage() {
                     </div>
                   )}
 
-                  <button
+                  <LucianActionButton
+                    type="button"
                     onClick={handleSnsSubmit}
-                    disabled={isSnsSubmitting}
-                    className="w-full mt-5 py-4 bg-gray-900 text-white font-bold rounded-xl shadow-md hover:bg-black transition-colors"
+                    loading={isSnsSubmitting}
+                    loadingText="등록 중..."
+                    className="w-full mt-5"
                   >
-                    {isSnsSubmitting ? '등록 중...' : '이벤트 참여 링크 등록/수정하기'}
-                  </button>
+                    이벤트 참여 링크 등록/수정하기
+                  </LucianActionButton>
                 </div>
               </div>
             ) : (
@@ -585,25 +576,17 @@ export default function ReceiptPage() {
                   </div>
                 )}
 
-                {/* 등록 버튼 */}
-                <button
+                {/* 등록 버튼 (#438) */}
+                <LucianActionButton
+                  type="button"
                   onClick={handleSubmitReview}
+                  loading={isSubmittingReview}
+                  loadingText="등록 중..."
                   disabled={isSubmittingReview || (!ratingConvenience || !ratingKindness || !ratingSpeed || !selectedReviewOption || (selectedReviewOption === '직접 입력' && !reviewContent.trim()))}
-                  className={`w-full mt-5 py-4 rounded-2xl font-extrabold text-base transition-all duration-200 ${
-                    ratingConvenience && ratingKindness && ratingSpeed && selectedReviewOption && (selectedReviewOption !== '직접 입력' || reviewContent.trim().length > 0)
-                      ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-white shadow-lg hover:shadow-xl active:scale-[0.98]'
-                      : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                  }`}
+                  className="w-full mt-5"
                 >
-                  {isSubmittingReview ? (
-                    <span className="flex items-center justify-center gap-2">
-                      <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                      등록 중...
-                    </span>
-                  ) : (
-                    (cafeUrl1 || cafeUrl2 || snsUrl1 || snsUrl2 || snsUrl3) ? '⭐ 간편리뷰 및 링크 등록하기' : '⭐ 간편리뷰 등록하기'
-                  )}
-                </button>
+                  {(cafeUrl1 || cafeUrl2 || snsUrl1 || snsUrl2 || snsUrl3) ? '간편리뷰 및 링크 등록하기' : '간편리뷰 등록하기'}
+                </LucianActionButton>
               </div>
             )}
           </div>

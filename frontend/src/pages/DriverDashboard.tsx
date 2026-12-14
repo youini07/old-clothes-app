@@ -6,6 +6,13 @@ import Spinner from '../components/Spinner';
 import CalendarView from '../components/CalendarView';
 import { resolveServerRootUrl } from '../utils/apiUrl';
 import { Camera, X, Plus, Trash2, ChevronRight, Receipt, RefreshCw } from 'lucide-react';
+import {
+  LucianEmptyState,
+  LucianSkeletonCard,
+  LucianSlidingTabs,
+  useLucianToast,
+} from '../components/lucian';
+import { sortRequestsByEffectiveDate } from '../utils/requestOrder';
 
 interface RequestItem {
   id: string;
@@ -247,6 +254,7 @@ const PhotoUpload = ({ photo, setter, label, color, handlePhotoChange }: { photo
 export default function DriverDashboard() {
   const [requests, setRequests] = useState<RequestItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const toast = useLucianToast();
   const [activeTab, setActiveTab] = useState<'pending' | 'completed'>('pending');
   const [activeMainTab, setActiveMainTab] = useState<'route' | 'calendar' | 'profile'>('route');
   const [calendarRequests, setCalendarRequests] = useState<RequestItem[]>([]);
@@ -459,6 +467,12 @@ export default function DriverDashboard() {
     const socket = io(resolveServerRootUrl(), { withCredentials: true });
     socket.on('requests_reordered', () => {
       void fetchDriverRequests(page, { silent: true });
+    });
+    socket.on('request_cancelled', (payload: any) => {
+      void fetchDriverRequests(page, { silent: true });
+      if (payload?.customerName) {
+        toast.warn(`고객(${payload.customerName}) 신청이 취소되어 수거 동선에서 제외되었습니다.`, 5000);
+      }
     });
 
     const handleVisibilityChange = () => {
@@ -687,7 +701,7 @@ export default function DriverDashboard() {
   };
 
   const pendingCount = React.useMemo(
-    () => requests.filter(r => r.status !== 'COMPLETED').length,
+    () => requests.filter(r => r.status !== 'COMPLETED' && r.status !== 'CANCELLED').length,
     [requests]
   );
 
@@ -698,15 +712,20 @@ export default function DriverDashboard() {
 
   const filteredRequests = React.useMemo(() => {
     let filtered = requests.filter(r =>
-      activeTab === 'pending' ? r.status !== 'COMPLETED' : isTodayCompleted(r)
+      activeTab === 'pending'
+        ? r.status !== 'COMPLETED' && r.status !== 'CANCELLED'
+        : isTodayCompleted(r)
     );
     
     if (activeTab === 'completed') {
-      filtered = filtered.sort((a, b) => {
+      filtered = [...filtered].sort((a, b) => {
         const dateA = a.completedDate ? new Date(a.completedDate).getTime() : 0;
         const dateB = b.completedDate ? new Date(b.completedDate).getTime() : 0;
         return dateB - dateA;
       });
+    } else {
+      // 동선 순서(orderIndex)가 같으면 변경된 방문 예정일(confirmedDate || desiredDate) 순으로 정렬
+      filtered = sortRequestsByEffectiveDate(filtered, 'ASC', true);
     }
 
     return filtered.map((req, index) => ({ ...req, displayId: index + 1 }));
@@ -939,25 +958,30 @@ export default function DriverDashboard() {
             )}
           </div>
 
-          {/* Tab Bar */}
-          <div className="flex bg-white border-b border-gray-200 sticky top-[88px] z-10">
-            <button onClick={() => setActiveTab('pending')} className={`flex-1 py-3 text-sm font-bold text-center border-b-2 transition-colors ${activeTab === 'pending' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-400'}`}>
-              수거 대기 ({pendingCount})
-            </button>
-            <button onClick={() => setActiveTab('completed')} className={`flex-1 py-3 text-sm font-bold text-center border-b-2 transition-colors ${activeTab === 'completed' ? 'border-green-600 text-green-600' : 'border-transparent text-gray-400'}`}>
-              수거 완료 ({completedCount})
-            </button>
+          {/* Tab Bar (Lucian #416 세그먼트 탭) */}
+          <div className="px-4 py-2.5 bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-[88px] z-10 flex justify-center">
+            <LucianSlidingTabs
+              variant="segmented"
+              ariaLabel="기사 수거 목록 상태 탭"
+              value={activeTab}
+              onChange={setActiveTab}
+              className="w-full"
+              items={[
+                { id: 'pending', label: '수거 대기', count: pendingCount },
+                { id: 'completed', label: '수거 완료', count: completedCount },
+              ]}
+            />
           </div>
 
           {/* Content */}
           <div className="p-4 space-y-4">
             {loading ? (
-              <div className="text-center py-10 text-gray-500">목록을 불러오는 중...</div>
+              <LucianSkeletonCard count={3} />
             ) : filteredRequests.length === 0 ? (
-              <div className="text-center py-10 bg-white rounded-2xl shadow-sm">
-                <div className="text-4xl mb-3">{'📭'}</div>
-                <p className="text-gray-500 font-medium">해당하는 수거 건이 없습니다.</p>
-              </div>
+              <LucianEmptyState
+                title={activeTab === 'pending' ? '배정된 수거 대기 건이 없습니다' : '오늘 완료한 수거 내역이 없습니다'}
+                description="사장님이 새 수거 건을 배정하면 이곳에 바로 표시됩니다."
+              />
             ) : (
               filteredRequests.map((req) => (
                 <div key={req.id} className="bg-white p-5 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] border border-gray-100 relative mb-4">
