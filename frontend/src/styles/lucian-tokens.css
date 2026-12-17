@@ -1,7 +1,7 @@
 /* Lucian UX/UI Prompt theme tokens · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/
    All-Clear(올클) 단일 브랜드 팔레트로 매핑된 --ux-* 토큰 시스템 */
 :root {
-  color-scheme: light;
+  color-scheme: light only;
   --ux-page: #F7F8FC;
   --ux-surface: #FFFFFF;
   --ux-surface-2: #F1F5F9;

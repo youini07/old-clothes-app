@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
+import { Search } from 'lucide-react';
 import axios from 'axios';
 import AdminMapDispatch from '../components/AdminMapDispatch';
 import Spinner from '../components/Spinner';
@@ -1851,20 +1852,22 @@ export default function AdminDashboard() {
 
 
   return (
-    <div className="min-h-screen app-bg p-4 md:p-8 pb-24">
-      <div className="w-full max-w-[1800px] mx-auto space-y-8">
+    <div className="ux min-h-screen app-bg p-3 sm:p-5 md:p-8 pb-24">
+      <div className="w-full max-w-[1800px] mx-auto space-y-4 sm:space-y-6">
         
         {/* Header Section */}
-        <div className="glass p-6 md:p-8 rounded-3xl shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900">
+        <div className="relative z-20 glass p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl shadow-sm flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3.5 sm:gap-4">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">
               지역 파트너 <span className="text-gradient">배차 대시보드</span>
             </h1>
-            <p className="text-gray-500 mt-2 font-medium text-sm md:text-base">우리 지역에 접수된 수거 요청을 체크하여 기사님들께 일괄 배정하세요.</p>
+            <p className="text-gray-500 mt-1 sm:mt-2 font-medium text-xs sm:text-sm md:text-base leading-relaxed">
+              우리 지역에 접수된 수거 요청을 체크하여 기사님들께 일괄 배정하세요.
+            </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="flex bg-gray-100/80 p-1.5 rounded-2xl shadow-inner relative w-48 border border-gray-200 backdrop-blur-sm shrink-0">
-              <div className="absolute left-1.5 top-1.5 w-[calc(50%-6px)] bottom-1.5 bg-white rounded-xl shadow-[0_2px_8px_rgb(0,0,0,0.08)] transition-transform duration-300 translate-x-full"></div>
+          <div className="flex items-center justify-between lg:justify-end gap-2 sm:gap-3 shrink-0 w-full lg:w-auto">
+            <div className="flex bg-gray-100/80 p-1 rounded-2xl shadow-inner relative w-40 sm:w-48 border border-gray-200 backdrop-blur-sm shrink-0">
+              <div className="absolute left-1 top-1 w-[calc(50%-4px)] bottom-1 bg-white rounded-xl shadow-[0_2px_8px_rgb(0,0,0,0.08)] transition-transform duration-300 translate-x-full"></div>
               <button 
                 onClick={async () => {
                   try {
@@ -1874,53 +1877,56 @@ export default function AdminDashboard() {
                   } catch (e: any) { /* Ignore if already exists */ }
                   window.location.href = '/driver';
                 }}
-                className="flex-1 py-2 text-xs font-bold z-10 text-gray-500 hover:text-gray-700 transition-colors"
+                className="flex-1 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold z-10 text-gray-500 hover:text-gray-700 transition-colors whitespace-nowrap"
               >
                 🚚 기사 모드
               </button>
               <button 
-                className="flex-1 py-2 text-xs font-extrabold z-10 text-blue-600 transition-colors cursor-default"
+                className="flex-1 py-1.5 sm:py-2 text-[11px] sm:text-xs font-extrabold z-10 text-blue-600 transition-colors cursor-default whitespace-nowrap"
               >
                 🏢 사장 모드
               </button>
             </div>
-            {/* 고객 취소 알림 벨 (#074) */}
-            <LucianCancelBell
-              notifications={cancelAlerts}
-              unreadCount={unreadCancelCount}
-              ringSignal={cancelRingSignal}
-              isMuted={isAlertMuted}
-              onToggleMute={() => setIsAlertMuted((v) => !v)}
-              onMarkRead={handleMarkCancelRead}
-              onMarkAllRead={handleMarkAllCancelRead}
-            />
-            {/* 우측 상단 로그아웃 버튼 */}
-            <button 
-              onClick={() => {
-                localStorage.clear();
-                window.location.href = '/staff-login';
-              }}
-              className="flex items-center justify-center px-4 py-2 text-sm text-rose-600 bg-rose-50 font-bold rounded-xl hover:bg-rose-100 border border-rose-100 transition-all shrink-0 ml-1"
-              title="로그아웃"
-            >
-              로그아웃
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {/* 고객 취소 알림 벨 (#074) */}
+              <LucianCancelBell
+                notifications={cancelAlerts}
+                unreadCount={unreadCancelCount}
+                ringSignal={cancelRingSignal}
+                isMuted={isAlertMuted}
+                onToggleMute={() => setIsAlertMuted((v) => !v)}
+                onMarkRead={handleMarkCancelRead}
+                onMarkAllRead={handleMarkAllCancelRead}
+              />
+              {/* 우측 상단 로그아웃 버튼 */}
+              <button 
+                onClick={() => {
+                  localStorage.clear();
+                  window.location.href = '/staff-login';
+                }}
+                className="flex items-center justify-center px-3 sm:px-4 py-2 text-xs sm:text-sm text-rose-600 bg-rose-50 font-bold rounded-xl hover:bg-rose-100 border border-rose-100 transition-all shrink-0 whitespace-nowrap"
+                title="로그아웃"
+              >
+                로그아웃
+              </button>
+            </div>
           </div>
         </div>
 
         {/* 공통 수거내역 검색 */}
-        <div className="mb-4">
+        <div className="relative z-10">
+          <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             placeholder="고객명, 전화번호, 주소로 수거 내역 글로벌 검색..."
             value={requestSearchTerm}
             onChange={(e) => setRequestSearchTerm(e.target.value)}
-            className="w-full px-5 py-3.5 glass-input border border-slate-200/80 rounded-2xl shadow-xs text-slate-900 text-base placeholder-slate-400 font-medium"
+            className="w-full pl-10 pr-4 py-3 sm:py-3.5 glass-input border border-slate-200/80 rounded-2xl shadow-xs text-slate-900 text-sm sm:text-base placeholder-slate-400 font-medium"
           />
         </div>
 
         {/* 탭 전환 (Lucian #039 슬라이딩 알약 탭) */}
-        <div className="mb-6 flex justify-start">
+        <div className="flex justify-start">
           <LucianSlidingTabs
             variant="pill"
             ariaLabel="관리자 대시보드 메뉴"
@@ -2740,24 +2746,24 @@ export default function AdminDashboard() {
           
           {/* Left Column: 수거 요청 (수락 대기 + 기사 미배정) */}
           <div 
-            className={`xl:col-span-1 bg-white rounded-3xl p-6 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] xl:sticky xl:top-6 xl:h-[calc(100vh-120px)] overflow-y-auto ${dispatchTab === 'requests' ? 'block' : 'hidden xl:block'}`}
+            className={`xl:col-span-1 bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] xl:sticky xl:top-6 xl:h-[calc(100vh-120px)] overflow-y-auto ${dispatchTab === 'requests' ? 'block' : 'hidden xl:block'}`}
           >
             <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
-              <h2 className="text-xl font-bold text-gray-900">신규/미배정 리스트</h2>
-              <div className="flex items-center gap-1.5">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 whitespace-nowrap">신규/미배정 리스트</h2>
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsSmsAutoModalOpen(true)}
-                  className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+                  className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
                 >
                   📩 문자자동
                 </button>
                 <button 
                   type="button"
                   onClick={() => setIsManualModalOpen(true)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold shadow transition-colors cursor-pointer"
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold shadow transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  + 비회원(전화) 접수
+                  + 비회원 접수
                 </button>
               </div>
             </div>
@@ -2825,28 +2831,37 @@ export default function AdminDashboard() {
             {/* 수락 대기 섹션 */}
             {pendingRequests.length > 0 && (
               <div className="mb-8">
-                <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-4 gap-3">
-                  <div className="flex items-center gap-3">
-                    <h2 className="text-xl font-extrabold text-gray-800">🔔 신규 수거 요청 {activeRegionTab !== 'ALL' && <span className="text-sm text-gray-400 font-medium">({activeRegionTab === 'UNCLASSIFIED' ? '미분류' : customRegions.find(c => c.id === activeRegionTab)?.name})</span>}</h2>
-                    <span className="bg-orange-100 text-orange-700 px-3 py-1 rounded-full text-sm font-bold shadow-sm">{pendingRequests.length}건</span>
+                <div className="flex flex-wrap justify-between items-center mb-3 gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h2 className="text-base sm:text-lg font-extrabold text-gray-800 whitespace-nowrap">
+                      🔔 신규 수거 요청
+                      {activeRegionTab !== 'ALL' && (
+                        <span className="ml-1 text-xs sm:text-sm text-gray-400 font-medium">
+                          ({activeRegionTab === 'UNCLASSIFIED' ? '미분류' : customRegions.find(c => c.id === activeRegionTab)?.name})
+                        </span>
+                      )}
+                    </h2>
+                    <span className="bg-orange-100 text-orange-700 px-2.5 py-0.5 rounded-full text-xs sm:text-sm font-bold shadow-xs shrink-0">
+                      {pendingRequests.length}건
+                    </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <button
                       onClick={() => setUnassignedSortOrder(prev => prev === 'ASC' ? 'DESC' : 'ASC')}
-                      className="text-xs font-bold text-slate-600 bg-white border border-slate-200 px-3 py-2 rounded-xl shadow-xs hover:bg-slate-50 transition-colors flex items-center gap-1"
+                      className="text-xs font-bold text-slate-600 bg-white border border-slate-200 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl shadow-xs hover:bg-slate-50 transition-colors flex items-center gap-1 whitespace-nowrap"
                     >
                       📅 날짜순 {unassignedSortOrder === 'ASC' ? '▲' : '▼'}
                     </button>
                     <button
                       onClick={handleToggleAllPending}
-                      className="bg-gray-100 p-2.5 rounded-xl hover:bg-gray-200 transition-colors flex items-center justify-center"
+                      className="bg-gray-100 p-2 rounded-xl hover:bg-gray-200 transition-colors flex items-center justify-center"
                       title="전체 선택"
                     >
                       <input 
                         type="checkbox" 
                         checked={selectedRequestIds.length > 0 && selectedRequestIds.length === pendingRequests.length} 
                         readOnly 
-                        className="w-5 h-5 rounded text-orange-500 cursor-pointer"
+                        className="w-4 h-4 sm:w-5 sm:h-5 rounded text-orange-500 cursor-pointer"
                       />
                     </button>
                     {selectedRequestIds.length > 0 && (
